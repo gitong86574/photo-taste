@@ -1,0 +1,1 @@
+{"embed_tokens_int8.onnx":2,"vision_encoder_q4.onnx":4,"encoder_model_q4.onnx":2,"decoder_model_merged_q4.onnx":3,"tokenizer.json":1}
