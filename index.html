@@ -2652,6 +2652,132 @@ const store = {
 })(typeof window !== 'undefined' ? window : globalThis);
 
 /* ============================================================================
+ * 모듈 M02f. 사진을 보고 글을 쓰는 모델 — Gemma 4 E4B / E2B (r22, 웹판에서만)
+ * ----------------------------------------------------------------------------
+ * [왜] 2026-12-21 비교: 모델 없는 버전의 글은 정해진 문장 틀에 단어를 끼우는 방식이라
+ *  "무엇이 보인다 → 그래서 어떤 효과 → 그러니 이런 사진"으로 이어지지 않는다. 사용자 결정: 글쓰기 모델을 넣는다.
+ *  1~2B 글 전용 모델(Qwen3 1.7B, Gemma 3 1B)은 한국어가 어색하거나 같은 문장을 되풀이해서 탈락.
+ *  사진을 직접 보는 Gemma 4(Apache-2.0)가 가장 나았고, E4B가 E2B보다 핵심을 더 잘 잡았다.
+ * [무엇] onnx-community/gemma-4-E4B-it-ONNX(q4f16, 약 5GB) 또는 E2B(약 3.2GB)를 WebGPU로 돌린다.
+ *  첫 실행 때 Hugging Face에서 받아 브라우저 캐시에 둔다. WebGPU가 없으면 켜지 않는다(기존 문장 틀을 씀).
+ *  주소에 ?llm=e2b / ?llm=e4b / ?llm=off 로 고를 수 있다. 기본: 메모리 8GB 이상 데스크톱 e4b, 그 밖 e2b.
+ * [쓰는 곳] 1단계 heard / technical / conclusion 세 글. 판정(스타일·특징·정서 등)은 그대로 두고
+ *  글만 바꾼다. 실패하면 기존 글을 그대로 둔다.
+ * ========================================================================== */
+(function (root) {
+  const PH = root.PH = root.PH || {};
+  const TF = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/dist/transformers.min.js';
+  const IDS = { e2b: 'onnx-community/gemma-4-E2B-it-ONNX', e4b: 'onnx-community/gemma-4-E4B-it-ONNX' };
+  const SIZE = { e2b: 3.2e9, e4b: 5.0e9 };
+  const L = PH.llm = { state: 'idle', ms: {}, err: null, prog: 0, which: null };
+  function pick() {
+    const q = (typeof location !== 'undefined' && (location.search.match(/[?&]llm=(\w+)/) || [])[1]) || PH.llmModel || '';
+    if (q === 'off') return null;
+    if (IDS[q]) return q;
+    const mobile = /Android|iPhone|iPad|Mobile/i.test((typeof navigator !== 'undefined' && navigator.userAgent) || '');
+    const mem = (typeof navigator !== 'undefined' && navigator.deviceMemory) || 4;
+    return (!mobile && mem >= 8) ? 'e4b' : 'e2b';
+  }
+  L.on = () => !!PH.WEB && PH.llmOff !== true && typeof navigator !== 'undefined' && !!navigator.gpu && !!pick();
+  let T = null, proc = null, model = null;
+  const files = {};
+  L.load = function () {
+    if (L._p) return L._p;
+    if (!L.on()) return Promise.resolve();
+    L.which = pick(); L.state = 'loading'; const t0 = performance.now();
+    L._p = (async () => {
+      const ad = await navigator.gpu.requestAdapter();
+      if (!ad) throw new Error('WebGPU 어댑터 없음');
+      T = await import(TF);
+      const id = IDS[L.which], tot = SIZE[L.which];
+      const cb = p => { if (p.status === 'progress' && p.total) { files[p.file] = [p.loaded, p.total]; let a = 0, b = 0; for (const k in files) { a += files[k][0]; b += files[k][1]; } L.prog = Math.min(0.99, a / Math.max(b, tot)); } };
+      proc = await T.AutoProcessor.from_pretrained(id, { progress_callback: cb });
+      model = await T.Gemma4ForConditionalGeneration.from_pretrained(id, { dtype: 'q4f16', device: 'webgpu', progress_callback: cb });
+      L.ms.load = Math.round(performance.now() - t0); L.prog = 1; L.state = 'ready';
+    })().catch(e => { L.state = 'error'; L.err = String(e && e.message || e).slice(0, 200); });
+    return L._p;
+  };
+
+  const RULES = [
+    '"~해요"체 존댓말로만 씁니다. "~습니다", "~다"로 끝내지 않습니다. 사진을 같이 들여다보는 선배가 옆에서 말해 주듯 씁니다.',
+    '칭찬이나 공감 한마디로 시작하지 않습니다. 첫 문장부터 사진에서 본 것을 말합니다.',
+    '추상어 대신 사진 속 물건, 위치, 밝기, 색 이름을 씁니다. "대비가 강하다"보다 "창 쪽은 하얗게 날아가고 책상 밑은 거의 검어요"처럼 씁니다.',
+    '보이는 것을 말한 뒤 "그래서" 무엇이 생기는지 이어서 씁니다. 예: "책상 위 스탠드 불빛이 수험서 표지만 비추고 나머지는 어둡게 눌려 있어요. 그래서 눈이 표지 글자로 먼저 가요."',
+    '쓰지 않는 말: ~를 통해, ~에 있어서, ~라고 할 수 있어요, 다양한, 독특한, 매력적인, 인상적인, 흥미로운, 강렬한, 섬세한, 깊이 있는, 감성적인, 압도적인, 놀라운, 여운, 드라마틱한, 결론적으로. 쌍점, 줄표, 괄호, 영어 단어도 쓰지 않습니다.',
+    '사진만으로 알 수 없는 것(일출인지 일몰인지, 장소 이름, 찍힌 사람의 사정)은 설명에 없으면 단정하지 않습니다. 보이는 것은 단정하고, 추측은 "~로 보여요"를 한 번만 씁니다.',
+    '사진을 올린 분에게 직접 말합니다. "사용자", "촬영자", "당신"이라고 부르지 말고 주어를 빼거나 "찍으신 분"이라고 씁니다.',
+    '사람처럼 생긴 조각이나 동상, 마네킹은 사람과 구분해서 씁니다. 여러 장면이 겹쳐 보이면 다중 노출일 수 있다고 씁니다.'
+  ].map(s => '- ' + s).join('\n');
+
+  function sheet(R) {
+    const s = R.step1 || {}, a = s.attributes || {}, n = R.step2 || {};
+    const x = [];
+    x.push(`주 스타일 ${s.main_style || ''}${s.sub_style ? ', 보조 스타일 ' + s.sub_style : ''}`);
+    x.push(`톤 ${a.tone || ''}, 연출 ${a.staging || ''}`);
+    const ax = s.axes || {}; const ak = Object.keys(ax).filter(k => k[0] !== '_' && ax[k] && ax[k] !== '판단 어려움');
+    if (ak.length) x.push('장면 ' + ak.map(k => `${k} ${ax[k]}`).join(', '));
+    if (s.traits) x.push('특징 ' + s.traits.join(', '));
+    x.push(`설명글 ${n.type || ''}, 정서 ${n.mood || ''}, 주제 ${n.theme || ''}`);
+    return x.join('\n');
+  }
+  function prompt(desc, R) {
+    return `사진 한 장과 찍으신 분이 쓴 설명을 함께 읽고, 사진 분석 글 세 부분을 한국어로 씁니다.
+
+[말투]
+${RULES}
+
+[쓸 것]
+- heard 250~350자, 1~2문단: 설명에서 무엇을 담으려 했는지 정리하고, 그 의도가 사진에 실제로 드러나는지 판단합니다. 사진에서 드러나는 부분과, 설명이 없으면 전달되기 어려운 부분을 나눠서 말합니다.
+- technical 380~500자, 1~2문단: 구도와 시선 흐름, 빛의 방향, 명암, 색이나 흑백 톤, 초점과 심도, 거리감, 연출 여부를 사진에서 보이는 근거와 함께 씁니다. 항목을 나열하지 말고 이 사진에서 중요한 것 위주로 이어서 씁니다.
+- conclusion 150~220자: 위 둘을 합쳐 이 사진이 어떤 사진인지, 찍으신 분의 취향이 어느 쪽인지 근거와 함께 결론을 냅니다.
+
+[앱이 먼저 내린 판단, 참고만]
+${sheet(R)}
+
+[찍으신 분의 설명]
+${desc || '설명 없음'}
+
+출력은 JSON 한 개만 씁니다: {"heard":"","technical":"","conclusion":""}`;
+  }
+  const FIX = [[/습니다\./g, '어요.'], [/입니다\./g, '이에요.'], [/합니다\./g, '해요.'], [/됩니다\./g, '돼요.'], [/줍니다\./g, '줘요.'],
+    [/보입니다\./g, '보여요.'], [/있습니다\./g, '있어요.'], [/없습니다\./g, '없어요.'], [/만듭니다\./g, '만들어요.'],
+    [/강렬한/g, '뚜렷한'], [/인상적인/g, '눈에 띄는'], [/인상적이에요/g, '눈에 띄어요'], [/드라마틱한/g, '극적인'], [/를 통해/g, '로'], [/을 통해/g, '으로'],
+    [/사용자분?은?/g, '찍으신 분은'], [/촬영자는/g, '찍으신 분은'], [/\s*\([^)]*\)/g, '']];
+  function clean(t) {
+    t = String(t || '').trim();
+    for (const [a, b] of FIX) t = t.replace(a, b);
+    return t.replace(/어요\.\s*/g, '어요. ').replace(/[ \t]+/g, ' ').replace(/ \n/g, '\n').trim();
+  }
+  function parse(s) {
+    s = String(s || '').replace(/^```(json)?/m, '').replace(/```\s*$/m, '');
+    const i = s.indexOf('{'), j = s.lastIndexOf('}');
+    if (i < 0 || j < i) return null;
+    try { return JSON.parse(s.slice(i, j + 1)); } catch (e) { return null; }
+  }
+  // cv: canvas(사진), desc: 설명, R: 엔진 결과 → R.step1 글을 바꿈. 성공하면 true.
+  L.write = async function (cv, desc, R) {
+    if (L.state !== 'ready') await L.load();
+    if (L.state !== 'ready') return false;
+    const t0 = performance.now();
+    const c2 = document.createElement('canvas'); const k = Math.min(1, 896 / Math.max(cv.width, cv.height));
+    c2.width = Math.round(cv.width * k); c2.height = Math.round(cv.height * k); c2.getContext('2d').drawImage(cv, 0, 0, c2.width, c2.height);
+    const img = await T.RawImage.fromCanvas(c2);
+    const msgs = [{ role: 'user', content: [{ type: 'image' }, { type: 'text', text: prompt(desc, R) }] }];
+    const text = proc.apply_chat_template(msgs, { enable_thinking: false, add_generation_prompt: true });
+    const inp = await proc(text, img, null, { add_special_tokens: false });
+    const out = await model.generate({ ...inp, max_new_tokens: PH.llmTok || 1100, do_sample: false, repetition_penalty: 1.05 });
+    const raw = proc.batch_decode(out.slice(null, [inp.input_ids.dims.at(-1), null]), { skip_special_tokens: true })[0] || '';
+    L.ms.write = Math.round(performance.now() - t0); L.last = raw;
+    const j = parse(raw);
+    if (!j || !j.technical || String(j.technical).length < 120) { L.err = 'JSON 아님: ' + raw.slice(0, 80); return false; }
+    const s = R.step1;
+    s.heard = clean(j.heard) || s.heard; s.technical = clean(j.technical); s.conclusion = clean(j.conclusion) || s.conclusion;
+    s.writer = 'gemma4-' + L.which;
+    return true;
+  };
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* ============================================================================
  * 모듈 M03. 문장 해석(서술 방식 분석)  —  모델 없이 규칙으로 동작
  * ----------------------------------------------------------------------------
  * [Claude(Opus)가 해 온 방식, 명문화]
@@ -5081,7 +5207,7 @@ function clean(r) {
 /* ---------- analyze ---------- */
 /* 분석 진단: 걸린 시간·전송 크기·화면을 떠났는지·실패 코드를 내 기록 칸(data/users/{me}/rundiag)에 최근 20건 남김 */
 let runDiag = null;
-const APP_VER = 'r21'; // 결과 기록에 남기는 앱 버전(레퍼런스 고르는 방식이 바뀐 v41부터 기록)
+const APP_VER = 'r22'; // 결과 기록에 남기는 앱 버전(레퍼런스 고르는 방식이 바뀐 v41부터 기록)
 const RUNKEY = 'photo-hobby-running';
 const markRunning = at => { try { localStorage.setItem(RUNKEY, at); } catch (e) {} };
 const clearRunning = () => { try { localStorage.removeItem(RUNKEY); } catch (e) {} };
@@ -5151,6 +5277,22 @@ $('form').addEventListener('submit', async e => {
       diag.enc = PH.enc.state; diag.encMs = PH.enc.ms; if (PH.enc.err) diag.encErr = PH.enc.err;
     }
     const result = PH.engine.analyze({ desc, seen, region, M, emb, autoSeen });
+    if (PH.llm && PH.llm.on()) {
+      if (PH.llm.state !== 'ready' && PH.llm.state !== 'error') {
+        const iv = setInterval(() => { status.textContent = `글을 쓰는 모델을 처음 한 번 내려받고 있어요… ${Math.round((PH.llm.prog || 0) * 100)}% (약 ${PH.llm.which === 'e4b' ? '5' : '3'}GB, 와이파이 권장)`; }, 500);
+        try { await PH.llm.load(); } finally { clearInterval(iv); }
+      }
+      if (PH.llm.state === 'ready') {
+        status.textContent = '사진을 다시 보며 분석 글을 쓰고 있어요… (기기에 따라 1~3분)';
+        try {
+          const im = await loadImg(fileUrl); const cv = document.createElement('canvas');
+          cv.width = im.naturalWidth || im.width; cv.height = im.naturalHeight || im.height; cv.getContext('2d').drawImage(im, 0, 0);
+          diag.llm = await PH.llm.write(cv, desc, result);
+          if (diag.llm) result.lint = PH.ko.lint(JSON.stringify(result));
+        } catch (e5) { diag.llmErr = String(e5 && e5.message || e5).slice(0, 160); }
+      }
+      diag.llmWhich = PH.llm.which; diag.llmMs = PH.llm.ms; if (PH.llm.err) diag.llmErr = PH.llm.err;
+    }
     const debug = result._debug; delete result._debug;
     diag.refs = result.step3.picks.map(p => p.id).join(' ');
     const rec = { id: 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: new Date().toISOString(), appVer: APP_VER, engine: 'rule-v1', themeBy: result.ctx.themeBy, autoSeen: result.ctx.autoSeen, refMethod: 'rule', desc, seen, region, consent: $('consent').checked, result, photo: null, uid: me, mode: 'rule', compared: false, polished: false, lint: result.lint || [], metrics: metricSummary(M), debug };
