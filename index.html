@@ -2165,7 +2165,7 @@ X.B(E,Y);return E}return J}())
   };
   const V = PH.vis = { state: 'idle', ms: {}, err: null };
   let OW = null;
-  let sess = null, C = null, SH = null, MH = null, TH = null, KN = null;
+  let sess = null, C = null, SH = null, MH = null, TH = null, KN = null, SK = null;
   V.load = function () {
     if (V._p) return V._p;
     V.state = 'loading'; const t0 = performance.now();
@@ -2182,6 +2182,8 @@ X.B(E,Y);return E}return J}())
             try { TH = await (await fetch('trait_head.json')).json(); } catch (e5) { TH = null; }
             // r12c: Claude가 특징을 단 사진들의 벡터(trait_knn.json). 가까운 사진 k장의 특징을 모아 투표
             try { KN = await (await fetch('trait_knn.json')).json(); const raw = atob(KN.q), q = new Int8Array(raw.length); for (let i = 0; i < raw.length; i++) q[i] = raw.charCodeAt(i) << 24 >> 24; KN.Q = q; KN.n = KN.lab.length; } catch (e6) { KN = null; }
+            // r21: 스튜디오 사진 벡터(studio_knn.json). 가까운 스튜디오 사진과 그 밖의 사진의 닮은 정도 차이
+            try { SK = await (await fetch('studio_knn.json')).json(); const raw = atob(SK.q), q = new Int8Array(raw.length); for (let i = 0; i < raw.length; i++) q[i] = raw.charCodeAt(i) << 24 >> 24; SK.Q = q; SK.n = SK.lab.length; } catch (e7) { SK = null; }
             await PH.ortLoad();
             // r13: MobileCLIP-S2(Apple, fp16 72MB). 한 파일 크기 제한 때문에 세 조각으로 나눠 받아 이어 붙임
             const buf = await PH.gzParts('z/mclip', (await PH.zman()).mclip);
@@ -2240,6 +2242,13 @@ X.B(E,Y);return E}return J}())
       const idx = Array.from(sims.keys()).sort((a, b) => sims[b] - sims[a]).slice(0, KN.k), h = {};
       idx.forEach(r => KN.lab[r].forEach((c, j) => { const t = KN.classes[c]; h[t] = (h[t] || 0) + KN.w[j] * Math.exp(KN.temp * sims[r]); }));
       const tot = Object.values(h).reduce((a, b) => a + b, 0) || 1; V.lastKnn = Object.fromEntries(KN.classes.map(t => [t, (h[t] || 0) / tot]));
+    }
+    V.lastStudio = null;
+    if (SK) {
+      const u = Array.from(e, v => v / n), D = SK.dim, a1 = [], a0 = [];
+      for (let r = 0; r < SK.n; r++) { let a = 0; const o = r * D; for (let j = 0; j < D; j++) a += SK.Q[o + j] * u[j]; (SK.lab[r] ? a1 : a0).push(a * SK.scale[r]); }
+      const top = (x, k) => x.sort((p, q) => q - p).slice(0, k).reduce((p, q) => p + q, 0) / k;
+      V.lastStudio = Math.round((top(a1, SK.k) - top(a0, SK.k)) * 1000) / 1000; V.studioTh = SK.th;
     }
     if (TH) { V.lastTrait = headP(TH); if (TH.prior) V.traitPrior = Object.fromEntries(TH.classes.map((c, i) => [c, TH.prior[i]])); }
     if (MH) {
@@ -3453,7 +3462,9 @@ const store = {
     // r19: 판단 기준 15~20(사진을 본 모델에서). 이미지 모델이 인공 조명·연출 사진으로 보면 연출 근거가 됨
     const AX = PH.axes ? PH.axes(desc) : {}, AXF = PH.axesFeed !== false;
     const axStaged = AXF && AX['빛의 종류'] === '인공 조명' && AX['촬영 장소'] !== '실외' && (/연출|상업/.test(AX['사진 종류'] || '') || (AX._gap && AX._gap.light >= 0.025)) && !!(PH.cap && PH.cap.last && PH.cap.last.facts && PH.cap.last.facts.people);
-    const staging = staged || axStaged ? '연출' : '비연출';
+    // r21: 스튜디오 사진들과 가까우면(벡터) 연출로 봄. 개발·실제 47장에서는 한 장도 넘지 않음
+    const stuStaged = AXF && AX._studio != null && AX._studio > ((PH.vis && PH.vis.studioTh) || 0.01);
+    const staging = staged || axStaged || stuStaged ? '연출' : '비연출';
     const stagingGuess = !staged && !candid;
     const set = /(연작|시리즈|프로젝트|작업의\s*한\s*장|그\s*작업)/.test(text) ? '시리즈' : '단사진';
     const tone = M ? (M.tone === '흑백' ? '흑백' : '컬러') : (/흑백/.test(text) ? '흑백' : '컬러');
@@ -3487,6 +3498,8 @@ const store = {
       if (staging === '연출') st['인물·초상'] += 1;
     }
     if (S.indoor && !S.people && !capPeople) st['정물'] += 0.8;
+    // r21: 스튜디오 사진과 가까운데 사람이 없으면 제품·정물 연출 쪽
+    if (stuStaged && CF && !capPeople) st['정물'] += 1;
     if (AXF) {
       if (/가까이|인물 중심/.test(AX['인물 크기'] || '') && /^한 명|^2명/.test(AX['사람과 시선'] || '')) st['인물·초상'] += 0.8;
       if (AX['사진 종류'] === '상업(패션·제품)') st['크리에이티브·개념'] += 0.5;
@@ -3626,10 +3639,14 @@ const store = {
     if (S) {
       const L = pick(S, G.light, m); out['빛의 종류'] = L.v;
       if (/조명|스트로보|플래시를|소프트박스|라이팅/.test(desc || '')) out['빛의 종류'] = '인공 조명';
+      // r21: 스튜디오 사진 460장과 가까우면 인공 조명
+      const stu = PH.vis && PH.vis.lastStudio; out._studio = stu;
+      if (stu != null && stu > (PH.vis.studioTh || 0.01)) out['빛의 종류'] = '인공 조명';
       const P = pick(S, G.place, m); out['촬영 장소'] = P.v;
       if (F && F.place && F.place.length && out['촬영 장소'] === '판단 어려움') out['촬영 장소'] = /방|부엌|거실|침실|사무실|교실|가게|식당|카페|실내/.test(F.place[0]) ? '실내' : '실외';
       const T = pick(S, G.time, m); out['시간대'] = out['촬영 장소'] === '실내' && out['빛의 종류'] === '인공 조명' ? '판단 어려움' : T.v;
       out['사진 종류'] = pick(S, G.kind, m).v;
+      if (stu != null && stu > (PH.vis.studioTh || 0.01) && !/연출|상업/.test(out['사진 종류'])) out['사진 종류'] = '연출·초상';
       out._gap = { light: L.gap, place: P.gap, time: T.gap };
     }
     const ps = od.filter(b => PERSON.test(b.l)), share = ps.reduce((a, b) => a + Math.max(0, b.x1 - b.x0) * Math.max(0, b.y1 - b.y0), 0);
@@ -5064,7 +5081,7 @@ function clean(r) {
 /* ---------- analyze ---------- */
 /* 분석 진단: 걸린 시간·전송 크기·화면을 떠났는지·실패 코드를 내 기록 칸(data/users/{me}/rundiag)에 최근 20건 남김 */
 let runDiag = null;
-const APP_VER = 'r20'; // 결과 기록에 남기는 앱 버전(레퍼런스 고르는 방식이 바뀐 v41부터 기록)
+const APP_VER = 'r21'; // 결과 기록에 남기는 앱 버전(레퍼런스 고르는 방식이 바뀐 v41부터 기록)
 const RUNKEY = 'photo-hobby-running';
 const markRunning = at => { try { localStorage.setItem(RUNKEY, at); } catch (e) {} };
 const clearRunning = () => { try { localStorage.removeItem(RUNKEY); } catch (e) {} };
