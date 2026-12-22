@@ -470,10 +470,9 @@ html,body{overscroll-behavior-x:none;overflow-x:clip}
 #seenbox[hidden]{display:none!important}
 /* 취향분석: 라이브러리 전체를 한 번에 읽는 화면 */
 #v-mine:not([hidden]){display:flex;flex-direction:column;min-height:calc(100dvh - 200px)}
-.ta-open{position:sticky;bottom:calc(108px + env(safe-area-inset-bottom,0px));z-index:6;align-self:center;display:inline-flex;align-items:center;gap:8px;min-height:48px;margin-top:auto;padding:0 22px 0 18px;border:0;border-radius:999px;background:var(--ink);color:#fff;font:700 16px/1 var(--sans);cursor:pointer;box-shadow:0 0 0 4px var(--bg)}
+.ta-open{position:sticky;bottom:calc(108px + env(safe-area-inset-bottom,0px));z-index:6;align-self:center;display:inline-flex;align-items:center;gap:8px;min-height:48px;margin-top:auto;padding:0 24px;border:0;border-radius:999px;background:var(--acc);color:#fff;font:700 16px/1 var(--sans);cursor:pointer;box-shadow:0 0 0 4px var(--bg)}
 #mine{margin-bottom:28px}
 .ta-open[hidden]{display:none}
-.ta-open svg{width:20px;height:20px;fill:rgb(226 0 26/.9);stroke:#fff;stroke-width:1.4;stroke-linejoin:round}
 .ta h2.ta-head{font-size:clamp(24px,7vw,34px);line-height:1.32;letter-spacing:-.02em;margin:4px 0 8px;max-width:15em;text-wrap:balance}
 .ta-sec{margin-top:48px}
 .ta-sec>h3{font-size:20px;margin-bottom:4px}
@@ -603,7 +602,7 @@ html,body{overscroll-behavior-x:none;overflow-x:clip}
     <h2 style="margin-bottom:12px">라이브러리</h2>
     <p class="mine-sum" id="mine-sum"></p>
     <div class="list" id="mine"></div>
-    <button type="button" class="ta-open" id="t-taste"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 5.8-3 9.4H7L4 8.8z"/></svg>취향분석</button>
+    <button type="button" class="ta-open" id="t-taste">취향분석</button>
      <div class="settings" style="margin-top:28px;padding-top:16px;border-top:1px solid var(--line,#e5e5e5)">
        <h3 style="font-size:15px;margin:0 0 6px">설정 · 개인정보</h3>
        <p class="note" id="consent-state" style="margin:0 0 10px"></p>
