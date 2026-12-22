@@ -466,16 +466,6 @@ html,body{overscroll-behavior-x:none;overflow-x:clip}
 .hs-note{margin:12px 0 0;color:var(--mute);font-size:13px}
 .hs-note:empty{display:none}
 
-.cmpbox{margin:18px 0 6px;padding:14px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-.cmp-h{font-weight:700;margin:0 0 6px}
-.cmp-tag{font-size:13px;font-weight:700;color:var(--acc);margin:0 0 6px}
-table.cmp{width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed}
-table.cmp th,table.cmp td{text-align:left;vertical-align:top;padding:7px 6px 7px 0;border-top:1px solid var(--line);word-break:keep-all;overflow-wrap:anywhere}
-table.cmp thead th{border-top:0;color:var(--soft);font-weight:400}
-table.cmp tbody th{width:28%;font-weight:700}
-table.cmp th small{color:var(--soft);font-weight:400}
-table.cmp tr.diff td{color:var(--acc)}
-.cmp-act{margin-top:8px}
 .lexc{list-style:none;margin:0;padding:0}.lexc li{padding:8px 0;border-top:1px solid var(--line)}.lexc .lexbtn{display:flex;gap:12px;margin-top:4px}
 #seenbox[hidden]{display:none!important}
 /* 취향분석: 라이브러리 전체를 한 번에 읽는 화면 */
@@ -520,6 +510,17 @@ table.cmp tr.diff td{color:var(--acc)}
 .ta-wave canvas{display:block;width:100%;height:min(96vw,520px);touch-action:pan-y;cursor:grab}
 .ta-wave canvas:active{cursor:grabbing}
 @media(min-width:821px){.ta-wave{margin-inline:0}}
+.ta-guide{max-width:36em;margin-top:16px}
+.ta-guide h4{margin:0 0 4px;font:700 15px/1.4 var(--sans)}
+.ta-guide dl{margin:0;border-top:1px solid var(--line)}
+.ta-guide dl>div{display:grid;grid-template-columns:28px minmax(0,1fr);gap:0 14px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.ta-guide svg{grid-row:1/3;width:28px;height:20px;fill:var(--ink)}
+.ta-guide .ln{fill:none;stroke:var(--ink);stroke-width:1.6;stroke-linecap:round}
+.ta-guide .red{fill:var(--acc)}
+.ta-guide .pale{fill:rgb(226 0 26/.22);stroke:var(--ink);stroke-width:1}
+.ta-guide dt{font-size:15px;font-weight:700;line-height:1.45}
+.ta-guide dd{margin:0;font-size:15px;line-height:1.5;color:var(--soft)}
+.ta-guide .note{margin-top:10px}
 .ta-diag{max-width:36em;margin-top:12px}
 .ta-diag p{font-size:17px;line-height:1.8;margin-bottom:14px}
 .ta-busy{font-size:14px;color:var(--mute)}
@@ -5103,100 +5104,7 @@ const STYLE_RULES = `[말투: 사람이 쓴 한국어처럼]
 - 판정 과정(태그를 몇 개 셌는지, 동률 규칙)은 쓰지 않습니다. 결과와 그렇게 본 이유만 씁니다.
 - 다 쓴 뒤 위 금지 표현이 있는지 스스로 한 번 훑고 고쳐서 출력합니다.`;
 
-function buildPrompt(desc, mode, metrics, seen) {
-  const locs = region ? LOCS.filter(l => l.region.startsWith(region) || l.id === 'SE05' || l.id === 'GG05') : LOCS;
-  const locLines = locs.map(l => `${l.id} | ${l.region} | ${l.name} (${l.city}) | ${l.tier} | 어울리는 스타일: ${l.styles} | ${l.note} | 시기: ${l.season || '-'}`).join('\n');
-  return `당신은 사진 취향을 함께 찾아 주는 상담가입니다. ${mode === 'image' ? '첨부된 사진 한 장과' : '사진에서 잰 값과'} 사용자가 쓴 설명을 함께 읽고, 다섯 단계로 상담 결과를 씁니다.
 
-${STYLE_RULES}
-
-[1단계 사진 분석] 세 부분으로 나눠 씁니다.
-- heard (설명을 듣고 판단한 것, 1~2문단): 사용자가 무엇을 담으려 했는지 설명에서 읽은 것을 먼저 정리하고, 그 의도가 사진에 실제로 드러나는지 당신의 판단을 말합니다. 드러나는 부분과 설명이 없으면 전달되기 어려운 부분을 나눠서 말합니다.
-- technical (기술적 분석, 1~2문단): 구도와 시선 흐름, 빛의 방향과 노출, 명암 대비, 색 또는 흑백 톤, 초점과 심도, 거리감, 연출 여부를 사진에서 확인되는 근거와 함께 씁니다. 항목을 나열하지 말고 이 사진에서 중요한 것 위주로 이어서 씁니다.
-- conclusion (종합 결론, 1문단): 위 둘을 합쳐 이 사진이 어떤 사진인지, 이 사람의 사진 취향이 어느 쪽에 있는지 결론을 냅니다.
-그리고 아래 12개 스타일 중 주 스타일 1개와 부 스타일 1개(없으면 null)를 고릅니다.
-스타일: ${STYLES.join(', ')}
-보조 속성: 흑백/컬러, 단사진/시리즈, 연출/비연출
-traits: 아래 특징 목록에서 이 사진에 가장 뚜렷한 것을 정확히 3개, 목록에 적힌 말 그대로 고릅니다. 사진에서 분명히 보이는 것만 고르고 설명에만 있는 것은 고르지 않습니다. 이 값으로 앱이 레퍼런스 작가를 정해진 규칙에 따라 고르므로, 글을 쓰기 전에 이 셋을 먼저 정합니다.
-light_check: traits를 고르기 전에 이 사진의 빛부터 확인해서 적습니다. 결과 화면에는 나오지 않는 확인용 값입니다.
-- source: 사진에 작용하는 광원. 해, 달, 창, 등불·조명, 불, 네온, 플래시 중 하나. 방향을 알 수 없는 고른 빛(흐린 날, 그늘, 고른 실내등)이면 "없음".
-- evidence: 그 광원을 확인할 수 있는 흔적. 광원이 직접 보임, 방향이 있는 그림자, 빛줄기나 빛이 떨어진 자리, 밝은 광원을 등진 실루엣 중 하나. 없으면 "없음".
-- role: 그 빛과 그림자를 지우면 사진의 핵심이 사라지면 "주인공", 빛이 있어도 배경 조건일 뿐이면 "배경", 광원이 없으면 "없음".
-- 대비가 크다는 것은 광원의 근거가 아닙니다. 검은 옷이나 검은 물체, 흑백 필름의 톤, 하얗게 날아간 하늘, 노출 부족, 후보정으로 생긴 어두움은 source나 evidence로 치지 않습니다.
-- "빛과 그림자"는 source와 evidence가 모두 있고 role이 "주인공"일 때만 traits에 넣습니다. 아니면 그다음으로 뚜렷한 특징을 고릅니다. 이때 글에서도 빛이 사진을 이끈다고 쓰지 않습니다.
-trait_next: traits 다음으로 뚜렷한 특징 1개. "빛과 그림자"는 쓰지 않습니다.
-${TRAITS.map(t => `- ${t}: ${TRAIT_DEF[t]}`).join('\n')}
-
-[2단계 서술 방식 분석] 설명을 문장으로 나누고 각 문장에 기능 태그(주 1개, 보조 0~1개)를 붙입니다.
-태그: 사실(누가·무엇·어디·언제), 맥락(사진 밖의 배경), 경위(찍게 된 과정), 기술(빛·구도·장비·후보정), 감정(찍은 사람이 느낀 것), 해석(사진이 뜻하는 것), 이야기(시간 흐름이 있는 사건), 의도(왜 찍는가)
-문장 나누기: 마침표·물음표·느낌표·줄바꿈에서만 나눕니다. 쉼표나 '~고', '~는데'로 이어진 부분은 한 문장으로 둡니다. text에는 사용자 문장을 그대로 옮깁니다.
-태그 구분: 색, 대비, 셔터 속도, 노출, 구도, 입체감 같은 사진 효과를 노렸거나 평가한 내용은 의도나 해석이 아니라 기술입니다("~하면 대비가 잘 나오겠다 싶어서 찍었다"는 주 태그 기술, 보조 태그 경위). 태그 구분: "~가 좋아서/예뻐서 찍었다"처럼 느낌이 곧 찍은 이유인 문장은 주 태그 감정, 보조 태그 경위입니다. 의도는 무엇을 보여 주거나 말하려 했는지(주제·메시지)를 밝힌 문장에만 붙입니다.
-유형(가장 많은 태그와 전개 순서로 하나): 보도 캡션형(사실+맥락), 다큐 맥락형(맥락+이야기), 기술 해설형(기술+경위), 일기·감상형(감정+경위), 해석·은유형(해석+감정), 작가노트형(의도+해석). 주 태그가 동률이면 보조 태그까지 세어 정하고, 그래도 동률이면 마지막 문장의 태그를 따릅니다. counsel에는 세는 과정 대신, 글이 어떤 순서로 무엇을 말하는지와 그래서 이 유형이라는 점을 자연스럽게 씁니다.
-사진과 글의 관계: 반복 / 보완 / 확장 / 긴장 중 주된 것 하나. 반복은 글이 사진에 이미 보이는 대상·장면을 다시 말하는 것, 보완은 사진에 보이지 않는 것(찍은 이유, 느낌, 시간, 장소, 사정)을 더하는 것, 확장은 사진 밖의 더 큰 주제나 사회적 맥락으로 넓히는 것, 긴장은 글과 사진이 어긋나거나 반대 방향을 가리키는 것입니다. 글이 대상을 이름만 부르고 찍은 이유나 느낌을 더하면 보완으로 봅니다.
-try: 다음 설명에서 시도해 볼 만한 점 한 가지를 한두 문장으로.
-mood(정서)와 theme(주제의식): 사진과 설명을 함께 보고 아래 목록에서 가장 가까운 것을 하나씩, 적힌 말 그대로 고릅니다. 이 값도 레퍼런스 고르기에 쓰입니다. 설명에 주제가 드러나지 않으면 사진에서 보이는 대상으로 판단합니다.
-정서: ${MOODS.join(', ')}
-주제의식: ${THEMES.join(', ')}
-
-[3단계 레퍼런스] 이번 답에서는 쓰지 않습니다. 앱이 traits로 고른 뒤 따로 묻습니다.
-
-[4단계 출사지] 아래 목록에서만 2~4곳을 id로 고르고, 유명한 곳에서 숨은 곳 순서로 정렬합니다. 목록에 없는 장소를 만들지 마세요. 실내 연출 사진처럼 장소가 중요하지 않으면 그 점을 솔직히 말하고, 비슷한 작업을 보러 갈 전시 공간(SE05, GG05 등)을 권해도 됩니다.${region ? ` 사용자가 고른 관심 지역은 ${region}입니다.` : ' 사용자는 관심 지역을 고르지 않았습니다.'}
-${locLines}
-
-[5단계 흑백과 컬러] 이 사진을 흑백으로 했을 때와 컬러로 했을 때의 효과를 각각 말하고 하나를 권합니다. 원본 색을 알 수 없으면 추정이라고 밝힙니다. 4단계 출사지마다 흑백/컬러 중 무엇이 어울리는지와 이유를 짧게 적습니다. 근거가 없으면 "판단 근거 부족"이라고 씁니다.
-
-${mode === 'text' ? `[사진 정보] 이 화면에서는 사진 파일을 직접 볼 수 없습니다. 아래는 페이지가 사진에서 잰 값과 사용자가 적은 '보이는 것'입니다. 이것만으로 판단하고, 측정값으로 알 수 없는 것(글자 내용, 표정, 사물의 정체 등)은 사용자가 적지 않았다면 단정하지 마세요. technical 첫 문장에서 사진을 직접 보지 못하고 잰 값으로 읽었다고 밝힙니다. 잰 값의 숫자(0.49 같은 소수, #909090 같은 색 코드, 칸 번호)는 글에 옮기지 말고 "전체가 중간 회색에 몰려 있어요", "오른쪽 3분의 1은 거의 비어 있어요"처럼 눈으로 본 말로 바꿔 씁니다.\n${metrics}\n사용자가 적은 보이는 것: ${seen || '(적지 않음)'}\n\n` : ''}[분량과 형식: 어느 모델이 써도 같은 모양이 되게]
-- 글자 수는 공백 포함 대략 이 범위에 맞춥니다. headline 12~25자. heard 250~350자. technical 380~500자. conclusion 150~220자(두세 문장으로 끝내지 말고 사진의 성격과 취향 방향을 각각 근거와 함께). step2 counsel 150~250자. step2 try 50~110자. 출사지 reason 70~110자. step4·step5 counsel 각 120~220자. bw_effect·color_effect 각 80~160자. 범위보다 짧게 쓰고 끝내지 말고, 사진에서 본 근거를 더해 채웁니다.
-- 출사지는 3곳을 고릅니다. by_location은 고른 출사지마다 하나씩, 같은 순서로 씁니다.
-- keywords는 사진에서 보이는 것을 2~6자 명사구로 정확히 3개 씁니다(예: "역광 실루엣", "낮은 수평선"). 한 낱말만 쓰지 않습니다.
-- 실루엣이나 흐린 부분처럼 종류가 확실하지 않은 대상은 "지붕 끝이 치켜 올라간 작은 건물"처럼 보이는 모양으로 부르고, 재료나 건물 종류(기와, 정자, 탑 등)는 사진에서 분명히 보일 때만 씁니다.
-- uncertain은 이 사진에 대한 구체적인 사실 3~5개만 씁니다. "더 확인하지 못한 부분도 있어요"처럼 무엇인지 알 수 없는 문장, 그리고 '레퍼런스 이미지를 보지 못했다'는 말은 넣지 않습니다.
-- uncertain에 적은 것은 다른 칸에서도 단정하지 않습니다. 예를 들어 시간대를 모른다고 적었다면 사진을 말할 때 '저녁빛', '해 질 녘 빛', '아침 햇살' 대신 '낮게 비스듬히 든 빛'처럼 보이는 대로 씁니다. 출사지 소개에서 그 장소의 시간대를 말하는 것은 괜찮습니다.
-- 출력 전에 개수(traits 3, 출사지 3, keywords 3, uncertain 3~5)와 headline 글자 수를 한 번 확인합니다.
-
-
-[사용자 설명]
-"""
-${desc.slice(0, 4000)}
-"""
-
-[출력] 아래 형식의 JSON 하나만 출력합니다. 글 안의 문단 구분은 \\n\\n입니다.
-{"headline":"이 사진을 25자 안쪽 한 문장으로","step1":{"main_style":"","sub_style":null,"attributes":{"tone":"흑백|컬러","set":"단사진|시리즈","staging":"연출|비연출|판단 어려움"},"light_check":{"source":"","evidence":"","role":"주인공|배경|없음"},"traits":["","",""],"trait_next":"","keywords":["","",""],"heard":"","technical":"","conclusion":""},"step2":{"sentences":[{"text":"","tag":"","sub_tag":null}],"type":"","relation":"","mood":"","theme":"","counsel":"","try":""},"step4":{"picks":[{"id":"","reason":""}],"counsel":""},"step5":{"recommend":"흑백|컬러|둘 다 가능","bw_effect":"","color_effect":"","by_location":[{"id":"","choice":"","reason":""}],"counsel":""},"uncertain":["확실하지 않은 점"]}`;
-}
-
-/* 레퍼런스 이미지가 등록돼 있으면 사진과 나란히 보여 주고 3단계를 다시 씀 */
-function buildRefPrompt(desc, R, ids, withImg, mode) {
-  const lines = ids.map(id => { const r = refById[id]; const n = withImg.indexOf(id); return `${id} | ${r.name} | ${r.source} | 확인된 설명: ${r.note}${r.work ? ' | 작품 설명: ' + r.work : ''}${r.pick ? ' | 대표 사진: 「' + r.pick.title + '」 ' + r.pick.desc : ''}${n >= 0 ? ` | 첨부 이미지 ${n + 2}번` : ' | 작품 이미지 없음'}`; }).join('\n');
-  const S1 = R.step1;
-  const lead = mode === 'image' ? '첨부 이미지 1번은 사용자의 사진입니다.' + (withImg.length ? ' 2번부터는 아래 레퍼런스의 작품 이미지입니다.' : '') : '이 화면에서는 사용자 사진을 직접 볼 수 없으니 아래 [앞 단계 분석]만 근거로 씁니다.';
-  return `당신은 사진 취향 상담가입니다. ${lead} 앱이 사진의 특징으로 레퍼런스 ${ids.length}개를 이미 골랐습니다. 순서를 바꾸거나 빼거나 다른 작가로 바꾸지 말고, 레퍼런스마다 about, why, diff를 씁니다.
-
-${STYLE_RULES}
-
-- about(80~150자): 이 레퍼런스가 어떤 작업인지. '대표 사진'이 있으면 그 사진 한 장을 제목과 함께 먼저 짚고, 그다음 시리즈를 설명합니다. 대표 사진이 없으면 확인된 대표작 하나를 이름으로 짚습니다. 목록의 '확인된 설명'과 '작품 설명'${withImg.length ? ', 그리고 첨부된 작품 이미지에서 보이는 것' : ''}만 씁니다. 목록에 없는 작품 내용, 연도, 장면을 지어내지 마세요.
-- why(120~180자): 사용자 사진에서 본 구체적인 점, 레퍼런스의 확인된 특징, 그래서 둘이 무엇을 공유하는지를 2~4문장으로. 공유하는 것은 넓은 말 대신 방법이나 소재로 좁혀 말합니다. 닮은 점이 약하면 약하다고 솔직히 씁니다.
-- diff(70~120자): 다른 점 한 가지와, 그 차이에서 배워 볼 만한 것 한 문장.
-- counsel(120~220자): 고른 레퍼런스를 묶어, 찍으신 분의 사진이 어떤 사진가들과 가까운지 한 문단으로. ${withImg.length ? '작품 이미지가 없는 레퍼런스가 있으면 그 이미지는 보지 못했다고 한 번 밝힙니다.' : '레퍼런스 작품 이미지를 직접 보지 못했다는 점을 한 번 밝힙니다.'}
-- by_reference: 레퍼런스마다 흑백/컬러 중 무엇이 어울리는지(choice)와 이유(reason, 40~90자). 근거가 없으면 choice를 "판단 근거 부족"으로 씁니다.
-- 확실하지 않은 점(시간대, 장소 등 사진만으로 알 수 없는 것)은 단정하지 않습니다. 사용자 설명에 없는 촬영 과정(기다렸다, 여러 장 찍었다 등)을 사용자가 말했다고 쓰지 않습니다.
-
-[앞 단계 분석]
-한 줄 요약: ${R.headline}
-스타일: ${S1.main_style}${S1.sub_style ? ' / ' + S1.sub_style : ''} · 특징: ${(S1.traits || []).join(', ')} · 눈에 띈 것: ${(S1.keywords || []).join(', ')}
-기술적 분석: ${S1.technical}
-종합: ${S1.conclusion}
-확실하지 않은 점: ${(R.uncertain || []).join(' / ')}
-
-[레퍼런스]
-${lines}
-
-[사용자 설명]
-"""
-${desc.slice(0, 1500)}
-"""
-
-[출력] JSON 하나만: {"picks":[{"id":"","about":"","why":"","diff":""}],"counsel":"","by_reference":[{"id":"","choice":"","reason":""}]}`;
-}
 
 function buildComparePrompt(desc, picks, withImg) {
   const lines = picks.map((p, i) => { const r = refById[p.id]; const n = withImg.indexOf(p.id); return `${p.id} | ${r.name} | ${r.source} | 확인된 설명: ${r.note}${r.work ? ' | 작품 설명: ' + r.work : ''}${r.pick ? ' | 대표 사진: 「' + r.pick.title + '」 ' + r.pick.desc : ''}${n >= 0 ? ` | 첨부 이미지 ${n + 2}번` : ' | 이미지 없음'}`; }).join('\n');
@@ -5221,27 +5129,6 @@ ${desc.slice(0, 1500)}
 }
 
 const BANNED = ['에 있어서는', '함에 있어', '를 통해', '을 통해', '되어지', '라고 할 수 있', '하는 것이 중요', '라는 점에서', '다양한', '독특한', '매력적인', '인상적인', '흥미로운', '강렬한', '섬세한', '깊이 있는', '감성적인', '압도적인', '놀라운', '깊은 울림', '여운', '결론적으로', '요약하자면', '물론', '—', '이 사람', '사용자는', '사용자의', '같은 길'];
-function proseOf(R) {
-  const o = { headline: R.headline, 's1.heard': R.step1.heard, 's1.technical': R.step1.technical, 's1.conclusion': R.step1.conclusion, 's2.counsel': R.step2.counsel, 's2.try': R.step2.try, 's3.counsel': R.step3.counsel, 's4.counsel': R.step4.counsel, 's5.counsel': R.step5.counsel, 's5.bw_effect': R.step5.bw_effect, 's5.color_effect': R.step5.color_effect };
-  R.step3.picks.forEach((p, i) => { o[`s3.${i}.about`] = p.about; o[`s3.${i}.why`] = p.why; o[`s3.${i}.diff`] = p.diff; });
-  R.step4.picks.forEach((p, i) => { o[`s4.${i}.reason`] = p.reason; });
-  for (const k of Object.keys(o)) if (!o[k]) delete o[k];
-  return o;
-}
-function lintHits(R) { const t = Object.values(proseOf(R)).join('\n'); return BANNED.filter(b => t.includes(b)); }
-function applyProse(R, o) {
-  const set = (k, v) => { if (typeof v !== 'string' || !v.trim()) return; const m = k.match(/^s(\d)\.(?:(\d+)\.)?(\w+)$/); if (k === 'headline') { R.headline = v; return; } if (!m) return; const step = R['step' + m[1]]; if (!step) return; if (m[2] != null) { const arr = m[1] === '3' || m[1] === '4' ? step.picks : null; if (arr && arr[+m[2]] && m[3] in arr[+m[2]]) arr[+m[2]][m[3]] = v; } else if (m[3] in step) step[m[3]] = v; };
-  for (const [k, v] of Object.entries(o || {})) set(k, v);
-  return R;
-}
-function buildPolishPrompt(o, hits) {
-  return `아래 JSON의 각 글을 사람이 쓴 자연스러운 한국어로 다듬어 주세요. 내용, 사실, 판단, 문단 수는 바꾸지 말고 말투만 고칩니다. 특히 이 표현들이 나왔으니 다른 말로 바꾸세요: ${hits.join(', ')}
-
-${STYLE_RULES}
-
-같은 키를 가진 JSON 하나만 출력합니다.
-${JSON.stringify(o)}`;
-}
 
 // '빛과 그림자'는 광원과 그 흔적이 있고 빛이 주인공일 때만 남긴다. 아니면 trait_next로 채운다
 function lightTraits(s1) {
@@ -5356,7 +5243,6 @@ $('form').addEventListener('submit', async e => {
     show('new');
     window.scrollTo({ top: 0 });
     saveLexCand(rec);
-    if (cap.sample && cmpOn()) runModelCompare(rec, file, fileUrl);
   } catch (err) {
     console.error(err);
     diag.ok = false; diag.code = 'engine'; diag.msg = String(err && err.message || '').slice(0, 200); diag.tTotal = Math.round(performance.now() - diag.t0);
@@ -5446,8 +5332,8 @@ async function saveFeedback(rec, fb) {
   if (!cap.db) return false;
   const body = { ...fb, rid: rec.id, uid: me, at: new Date().toISOString() };
   try {
-    if (me) await cap.db.doc(`data/users/${me}/${rec.id}`).update({ [rec._view === 'model' ? 'feedbackModel' : 'feedback']: body }); swipeDirty();
-    if (rec.consent) await putShared('feedback', rec._view === 'model' ? rec.id + '-model' : rec.id, { ...body, target: rec._view === 'model' ? 'model' : 'rule' });
+    if (me) await cap.db.doc(`data/users/${me}/${rec.id}`).update({ feedback: body }); swipeDirty();
+    if (rec.consent) await putShared('feedback', rec.id, { ...body, target: 'rule' });
     return true;
   } catch (e) { return false; }
 }
@@ -5611,127 +5497,6 @@ async function repickLocs(rec, region2, row, msg) {
   const s4 = $('s4'); if (s4) s4.scrollIntoView({ block: 'start' });
 }
 
-/* ===== 비교 모드: 같은 사진·설명으로 Claude 분석(기존 앱 v43 프롬프트)도 돌려 규칙 결과와 나란히 비교 ===== */
-let cmpRun = null; const cmpQueue = []; // r10b: 비교는 한 번에 하나씩, 새로 누르면 앞 것을 멈추지 않고 줄 세움
-function cmpOn() { try { return localStorage.getItem('ph-cmp') !== 'off'; } catch (e) { return true; } }
-function cmpSet(on) { try { localStorage.setItem('ph-cmp', on ? 'on' : 'off'); } catch (e) {} }
-function cmpEq(a, b) { return String(a || '').replace(/\s/g, '') === String(b || '').replace(/\s/g, ''); }
-function compareResults(A, B) {
-  const a1 = A.step1 || {}, b1 = B.step1 || {}, a2 = A.step2 || {}, b2 = B.step2 || {};
-  const ids = x => arr(x).map(p => p && p.id).filter(Boolean);
-  const overlap = (x, y) => x.filter(v => y.includes(v)).length;
-  const rows = [];
-  // r12: 사진 특징·닮은 작가·출사지는 완전히 같아야만 1이 아니라, 겹친 개수만큼 점수(score 0~1)
-  const row = (k, ra, rb, same, part, score) => rows.push({ k, rule: ra, model: rb, same: !!same, part: part || null, score: score != null ? score : (same ? 1 : 0) });
-  row('주 스타일', a1.main_style, b1.main_style, cmpEq(a1.main_style, b1.main_style));
-  row('보조 스타일', a1.sub_style || '없음', b1.sub_style || '없음', cmpEq(a1.sub_style || '', b1.sub_style || ''));
-  const at = a1.attributes || {}, bt = b1.attributes || {};
-  row('흑백·컬러', at.tone, bt.tone, cmpEq(at.tone, bt.tone));
-  row('연출', at.staging, bt.staging, cmpEq(at.staging, bt.staging));
-  const ta = arr(a1.traits), tb = arr(b1.traits), to = overlap(ta, tb);
-  row('사진 특징', ta.join(', '), tb.join(', '), to === Math.max(ta.length, tb.length) && to > 0, `${to}/${Math.max(ta.length, tb.length, 3)}`, to / Math.max(ta.length, tb.length, 3));
-  const sa = arr(a2.sentences), sb = arr(b2.sentences);
-  const splitSame = sa.length === sb.length && sa.every((x, i) => cmpEq(x.text, sb[i] && sb[i].text));
-  const tagHit = splitSame ? sa.filter((x, i) => x.tag === sb[i].tag).length : null;
-  row('문장 나누기', sa.length + '문장', sb.length + '문장', splitSame);
-  row('문장 태그', sa.map(x => x.tag).join('·'), sb.map(x => x.tag).join('·'), splitSame && tagHit === sa.length, splitSame ? `${tagHit}/${sa.length}` : null);
-  row('설명글 유형', a2.type, b2.type, cmpEq(a2.type, b2.type));
-  row('사진과 글 관계', a2.relation, b2.relation, cmpEq(a2.relation, b2.relation));
-  row('정서', a2.mood, b2.mood, cmpEq(a2.mood, b2.mood));
-  row('주제', a2.theme, b2.theme, cmpEq(a2.theme, b2.theme));
-  const ra = ids((A.step3 || {}).picks), rb = ids((B.step3 || {}).picks), ro = overlap(ra, rb);
-  const nm = id => (refById[id] && refById[id].name || id).replace(/\s*\(.*\)$/, '').split(', ')[0];
-  row('닮은 작가', ra.map(nm).join(', '), rb.map(nm).join(', '), ro === Math.max(ra.length, rb.length) && ro > 0, `${ro}/${Math.max(ra.length, rb.length)}`, Math.max(ra.length, rb.length) ? ro / Math.max(ra.length, rb.length) : 1);
-  const la = ids((A.step4 || {}).picks), lb = ids((B.step4 || {}).picks), lo = overlap(la, lb);
-  const ln = id => (locById[id] && locById[id].name) || id;
-  row('출사지', la.map(ln).join(', ') || '없음', lb.map(ln).join(', ') || '없음', lo === Math.max(la.length, lb.length), `${lo}/${Math.max(la.length, lb.length)}`, Math.max(la.length, lb.length) ? lo / Math.max(la.length, lb.length) : 1);
-  row('흑백·컬러 추천', (A.step5 || {}).recommend, (B.step5 || {}).recommend, cmpEq((A.step5 || {}).recommend, (B.step5 || {}).recommend));
-  const same = Math.round(rows.reduce((t, r) => t + r.score, 0) * 10) / 10, exact = rows.filter(r => r.same).length;
-  return { exact, at: new Date().toISOString(), rows, same, total: rows.length, headline: { rule: A.headline || '', model: B.headline || '' } };
-}
-async function runModelCompare(rec, f, url) {
-  if (!cap.sample) return;
-  if (cmpRun) { if (!cmpQueue.some(q => q[0] === rec) && !(rec._cmp && rec._cmp.state === 'run')) { cmpQueue.push([rec, f, url]); rec._cmp = { state: 'run', chars: 0, step: '앞 비교가 끝나면 시작해요' }; cmpPaint(rec); } return; }
-  const ac = new AbortController(); cmpRun = ac;
-  rec._cmp = { state: 'run', chars: 0, step: '사진과 설명 읽기' };
-  try { if (me && cap.db) cap.db.doc(`data/users/${me}/${rec.id}`).update({ cmpStart: new Date().toISOString() }).catch(() => {}); } catch (e6) {}
-  cmpPaint(rec);
-  const desc = rec.desc, seen = rec.seen || '';
-  const t0 = performance.now();
-  try {
-    if (!f && rec.photo) { const b = await blobOf('/_blob/' + rec.photo); f = new File([b], 'photo.jpg', { type: b.type || 'image/jpeg' }); }
-    // 라이브러리에서 연 기록: 저장된 사진(assets)을 다시 불러와 비교(r7)
-    if (!f && rec.photo) { const b = await blobOf('/_blob/' + rec.photo); f = new File([b], 'photo.jpg', { type: b.type || 'image/jpeg' }); }
-    if (!f) throw { code: 'no_photo' };
-    const run = async m => { const metrics = m === 'text' ? await measure() : null; return cap.sample.json(buildPrompt(desc, m, metrics, seen), { ...(m === 'image' ? { images: [f] } : {}), modelTier: 'default', signal: ac.signal, onText: ({ text }) => { rec._cmp.chars = text.length; rec._cmp.step = '결과 쓰기'; cmpPaint(rec); } }); };
-    let mode = imagesOk ? 'image' : 'text', raw;
-    if (mode === 'text' && !url) throw { code: 'images_unavailable' };
-    const once = async () => { try { return await run(mode); } catch (e1) { if (e1 && e1.code === 'images_unavailable' && mode === 'image' && url) { imagesOk = false; mode = 'text'; return await run('text'); } throw e1; } };
-    // r10b: 'the reply held no JSON value'(끊긴 답)는 한 번 더 시도
-    try { raw = await once(); } catch (e0) { if (e0 && e0.code === 'invalid_json' && !ac.signal.aborted) { rec._cmp.step = '한 번 더 시도'; cmpPaint(rec); raw = await once(); } else throw e0; }
-    const result = clean(raw);
-    if (!result.step1.technical && !result.step1.heard && !result.step2.counsel) throw { code: 'invalid_json' };
-    let compared = false, polished = false;
-    const ids = pickRefs(result.step1, result.step2);
-    if (ids.length) {
-      rec._cmp.step = '작가 고른 이유 쓰기'; cmpPaint(rec);
-      try {
-        const out = await cap.sample.json(buildRefPrompt(desc, result, ids, [], mode), { ...(mode === 'image' ? { images: [f] } : {}), modelTier: 'default', signal: ac.signal });
-        const byId = Object.fromEntries((Array.isArray(out && out.picks) ? out.picks : []).filter(p => p && p.id).map(p => [p.id, p]));
-        result.step3 = { picks: ids.map(id => { const c = byId[id] || {}; return { id, about: String(c.about || ''), why: String(c.why || ''), diff: String(c.diff || ''), seen: false }; }), counsel: out && typeof out.counsel === 'string' ? out.counsel : '' };
-        result.step5.by_reference = (Array.isArray(out && out.by_reference) ? out.by_reference : []).filter(p => p && ids.includes(p.id));
-      } catch (e) { if (e && e.code === 'cancelled') throw e; result.step3 = { picks: ids.map(id => ({ id, about: '', why: '', diff: '' })), counsel: '' }; }
-    }
-    const hits = lintHits(result);
-    if (hits.length >= 3) { try { rec._cmp.step = '말투 다듬기'; cmpPaint(rec); const fixed = await cap.sample.json(buildPolishPrompt(proseOf(result), hits), { modelTier: 'default', signal: ac.signal }); applyProse(result, fixed); polished = true; } catch (e) { if (e && e.code === 'cancelled') throw e; } }
-    rec.model = { result, mode, compared, polished, prompt: 'v43', at: new Date().toISOString(), ms: Math.round(performance.now() - t0) };
-    rec.cmp = compareResults(rec.result, result);
-    delete rec._cmp;
-    try { if (me && cap.db) { await cap.db.doc(`data/users/${me}/${rec.id}`).update({ model: rec.model, cmp: rec.cmp }); swipeDirty(); } } catch (e) { console.error('save cmp', e); }
-    if (rec.consent && cap.db) await patchShared('results', rec.id, { model: rec.model, cmp: rec.cmp });
-  } catch (e) {
-    rec._cmp = { state: 'err', code: (e && e.code) || 'unknown', msg: String(e && e.message || '').slice(0, 120) };
-    try { if (me && cap.db) await cap.db.doc(`data/users/${me}/${rec.id}`).update({ cmpErr: { ...rec._cmp, at: new Date().toISOString(), hidden: document.hidden } }); } catch (e5) {}
-  } finally { if (cmpRun === ac) cmpRun = null; cmpPaint(rec); const nx = cmpQueue.shift(); if (nx) setTimeout(() => runModelCompare(nx[0], nx[1], nx[2]), 300); }
-}
-const CMP_ERR = { cancelled: 'Claude 분석을 멈췄어요.', not_granted: '이 페이지가 Claude를 쓰도록 허락해 주셔야 비교할 수 있어요.', rate_limited: '지금은 요청이 많아요. 잠시 뒤에 다시 눌러 주세요.', images_unavailable: '이 화면에서는 사진을 Claude에게 보낼 수 없어요. 새로 사진을 올릴 때 비교해 주세요.', invalid_json: 'Claude 결과가 중간에 끊겼어요.', no_photo: '이 기록에는 사진이 저장돼 있지 않아요.', sampling_disabled: '이 계정에서는 Claude 분석 기능이 꺼져 있어요.' };
-function cmpPanel(rec) {
-  const base = rec._base || rec;
-  const box = el('section', { class: 'cmpbox', id: 'cmpbox' });
-  const c = base._cmp;
-  if (c && c.state === 'run') {
-    box.append(el('p', { class: 'cmp-h' }, 'Claude 분석도 함께 돌리는 중'),
-      el('p', { class: 'note' }, `${c.step}${c.chars ? ` · ${c.chars}자` : ''} · 끝날 때까지 화면을 켜 두세요.`),
-      el('button', { type: 'button', class: 'textbtn', onclick: () => { cmpQueue.length = 0; if (cmpRun) cmpRun.abort(); } }, '멈추기'));
-    return box;
-  }
-  if (base.cmp && base.model) {
-    const k = base.cmp;
-    const viewing = rec._view === 'model';
-    box.append(el('p', { class: 'cmp-h' }, `규칙 vs Claude · ${k.total}개 중 ${k.same}개 같음${k.exact != null && k.exact !== k.same ? ` (완전히 같은 것 ${k.exact}개, 나머지는 겹친 만큼 셈)` : ''}`),
-      el('table', { class: 'cmp' }, el('thead', {}, el('tr', {}, el('th', {}, ''), el('th', {}, '규칙'), el('th', {}, 'Claude'))),
-        el('tbody', {}, ...k.rows.map(r => el('tr', { class: r.same ? 'same' : 'diff' }, el('th', {}, r.k, r.part ? el('small', {}, ' ' + r.part) : null), el('td', {}, String(r.rule || '-')), el('td', {}, String(r.model || '-')))))),
-      el('div', { class: 'cmp-act' },
-        el('button', { type: 'button', class: 'textbtn', onclick: () => { const v = viewing ? base : { ...base, result: base.model.result, mode: base.model.mode, feedback: base.feedbackModel, _view: 'model', _base: base }; renderResult(v, resultFrom === 'new' ? curPhoto : null); window.scrollTo({ top: 0 }); } }, viewing ? '← 규칙 결과로 돌아가기' : 'Claude 결과 전체 보기 →')));
-    if (viewing) box.prepend(el('p', { class: 'cmp-tag' }, '지금 보는 결과: Claude(모델) 분석'));
-    return box;
-  }
-  if (!cap.sample) return null;
-  if (c && c.state === 'err') {
-    box.append(el('p', { class: 'note' }, (CMP_ERR[c.code] || 'Claude 분석이 중간에 멈췄어요.')));
-  }
-  const canRun = resultFrom === 'new' ? !!file : (!!base.photo && imagesOk);
-  if (canRun) box.append(el('button', { type: 'button', class: 'textbtn', onclick: () => runModelCompare(base, resultFrom === 'new' ? file : null, resultFrom === 'new' ? fileUrl : null) }, c ? 'Claude 분석 다시 돌리기' : 'Claude로도 분석해서 비교하기'));
-  return box.children.length ? box : null;
-}
-function cmpPaint(rec) {
-  const cur = $('cmpbox'); const shown = current && (current === rec || current._base === rec);
-  if (!shown) return;
-  const view = current;
-  const nb = cmpPanel(view);
-  if (cur && nb) cur.replaceWith(nb); else if (cur) cur.remove(); else if (nb) { const s = document.querySelector('#v-result .read .headline'); if (s) s.after(nb); }
-}
-
 function renderResult(rec, photoUrl) {
   const R = rec.result || {};
   const S1 = R.step1 || {}, S2 = R.step2 || {}, S3 = R.step3 || {}, S4 = R.step4 || {}, S5 = R.step5 || {};
@@ -5866,7 +5631,7 @@ function renderResult(rec, photoUrl) {
   $('v-result').replaceChildren(...[
     resultFrom === 'mine' ? el('div', { class: 'back' }, el('button', { type: 'button', class: 'textbtn', onclick: () => show('mine') }, '← 내 기록')) : null,
     el('div', { class: 'result' }, hero,
-      el('div', { class: 'read' }, el('p', { class: 'headline' }, R.headline || '분석 결과'), cmpPanel(rec), summary, nav, s1, s2, s3, s4, s5, fin, foot))].filter(Boolean));
+      el('div', { class: 'read' }, el('p', { class: 'headline' }, R.headline || '분석 결과'), summary, nav, s1, s2, s3, s4, s5, fin, foot))].filter(Boolean));
 
   refreshFb();
   if (secIO) secIO.disconnect();
@@ -5924,14 +5689,14 @@ const TASTE = (() => {
     { k: 'trait', t: '표현', lead: '자주 쓰는 표현은', all: ['거리 스냅','사회 기록','사람 가까이','자기 삶·가족','평범한 사물','색이 주인공','반복·형식','도시 구조','빛과 그림자','밤·어둠','움직임·흐림','연출·상상','자연·풍경'], get: r => r.s1.traits },
     { k: 'type', t: '서술 방식', lead: '글은 주로', all: ['보도 캡션형','다큐 맥락형','기술 해설형','작가노트형','해석·은유형','일기·감상형'], get: r => [r.s2.type] },
     { k: 'mood', t: '주 정서', lead: '주 정서는', all: ['경쾌함·활기','유머·아이러니','긴장·불안','슬픔·고통','쓸쓸함·고독','고요·정적','몽환·신비','따뜻함·친밀'], get: r => [r.s2.mood] },
-    { k: 'theme', t: '주제', lead: '자주 닿는 주제는', all: ['사회·역사','노동·생계','도시와 개인','정체성','기억·상실','가족·관계','일상의 발견','자연과 인간'], get: r => [r.s2.theme] },
-    { k: 'rel', t: '사진과 글의 관계', lead: '글이 사진에 하는 일은', all: ['반복','보완','확장','긴장'], get: r => [r.s2.relation] }
+    { k: 'theme', t: '주제', lead: '자주 다루는 주제는', all: ['사회·역사','노동·생계','도시와 개인','정체성','기억·상실','가족·관계','일상의 발견','자연과 인간'], get: r => [r.s2.theme] },
+    { k: 'rel', t: '사진과 글의 관계', lead: '글의 역할은', all: ['반복','보완','확장','긴장'], get: r => [r.s2.relation] }
   ];
   const SPLITS = [['흑백·컬러', r => (r.s1.attributes || {}).tone], ['연출', r => (r.s1.attributes || {}).staging],
     ...['빛의 종류','촬영 장소','시간대','인물 크기','사진 종류'].map(k => [k, r => (r.s1.axes || {})[k]])];
-  const REL = { '반복': '사진에 보이는 것을 글이 한 번 더 짚는', '보완': '사진에 안 보이는 사정을 글이 채우는', '확장': '사진에 없던 뜻을 글이 더하는', '긴장': '사진과 글이 일부러 어긋나는' };
-  const LOOK = { '사람 가까이': '사람에게 가까이 다가가는', '거리 스냅': '지나가는 순간을 잡는', '움직임·흐림': '움직임의 흔적을 남기는', '빛과 그림자': '빛과 그림자를 먼저 보는', '밤·어둠': '어두운 쪽을 바라보는', '색이 주인공': '색에 먼저 끌리는', '도시 구조': '도시의 선을 읽는', '평범한 사물': '흔한 물건을 들여다보는', '사회 기록': '사회의 장면을 기록하는', '자기 삶·가족': '가까운 사람을 담는', '자연·풍경': '자연 앞에 서는', '연출·상상': '장면을 직접 만드는', '반복·형식': '반복과 형태를 찾는' };
-  const NEXT = { '반복': '다음 설명글에서는 사진에 보이는 것을 빼고, 그날의 사정이나 마음을 한 가지만 적어 보세요. 글이 사진과 다른 일을 하기 시작해요.', '보완': '한 장을 골라 설명 없이 다른 사람에게 보여 주세요. 글이 채우던 사정 가운데 무엇이 사진만으로 전해지는지 알 수 있어요.', '확장': '뜻을 적기 전에 사진 속 물건 하나를 먼저 짚어 보세요. 해석이 사진에 단단히 붙어요.', '긴장': '사진과 글이 어긋나는 지점을 한 문장으로 적어 보세요. 우연인지 일부러 만든 것인지 스스로 구분할 수 있어요.' };
+  const REL = { '반복': '사진에 보이는 것을 다시 말하는', '보완': '사진에 안 보이는 사정을 알려 주는', '확장': '사진에 없던 뜻을 더하는', '긴장': '일부러 사진과 어긋나게 쓴' };
+  const LOOK = { '사람 가까이': '사람에게 가까이 다가가는', '거리 스냅': '거리의 순간을 담는', '움직임·흐림': '움직임을 흐리게 담는', '빛과 그림자': '빛과 그림자를 먼저 보는', '밤·어둠': '밤과 어둠을 즐겨 찍는', '색이 주인공': '색에 먼저 눈이 가는', '도시 구조': '도시의 구조를 살피는', '평범한 사물': '흔한 물건을 들여다보는', '사회 기록': '사회를 기록하는', '자기 삶·가족': '가까운 사람을 담는', '자연·풍경': '자연을 즐겨 찍는', '연출·상상': '장면을 직접 만드는', '반복·형식': '반복되는 모양을 찾는' };
+  const NEXT = { '반복': '다음 글에서는 사진에 보이는 것 말고, 그날의 사정이나 마음을 한 가지만 적어 보세요. 사진과 글이 서로 다른 이야기를 들려주게 돼요.', '보완': '한 장을 골라 설명 없이 다른 사람에게 보여 주세요. 사진만으로 어디까지 전해지는지 알 수 있어요.', '확장': '뜻을 적기 전에 사진에 보이는 물건 하나를 먼저 적어 보세요. 읽는 사람이 해석을 따라가기 쉬워져요.', '긴장': '사진과 글이 어디서 어긋나는지 한 문장으로 적어 보세요. 일부러 그런 것인지 우연인지 알 수 있어요.' };
   // 파동 바닥의 좌표표(앱이 정한 값). X: 있는 그대로 -1 … 만들어 낸 장면 +1, Y: 나의 이야기 -1 … 바깥 세상 +1
   const X = { '스트리트':-.8,'다큐멘터리·보도':-1,'포토에세이·장기 프로젝트':-.4,'환경':-.5,'자연·야생동물':-.6,'풍경':-.3,'건축·도시':-.1,'추상':.7,'크리에이티브·개념':1,'정물':.5,'인물·초상':.3,'일상·라이프스타일':-.5,
     '비연출':-.7,'연출':1,'거리 스냅':-.9,'사회 기록':-.9,'사람 가까이':0,'자기 삶·가족':-.4,'평범한 사물':0,'색이 주인공':.3,'반복·형식':.5,'도시 구조':.1,'빛과 그림자':.3,'밤·어둠':.2,'움직임·흐림':.5,'연출·상상':1,'자연·풍경':-.4,
@@ -5971,9 +5736,9 @@ const TASTE = (() => {
   const S = (tag, a, ...kids) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const k in a) if (a[k] != null) e.setAttribute(k, a[k]); e.append(...kids); return e; };
   function leadOf(M) {
     const { D, rank, tops, n } = M;
-    if (!n) return '아직 읽은 결과가 없어요';
-    if (tops.length > 2) return `${tops.length}가지에 고르게 퍼져 있어요`;
-    return `${D.lead} ${isIt(tops.length === 2 ? J(tops[0], '과', '와') + ' ' + tops[1] : rank[0])}`;
+    if (!n) return '아직 분석한 결과가 없어요';
+    if (tops.length > 2) return `${tops.length}가지가 똑같이 많아요`;
+    return `${D.lead} ${isIt(tops.length === 2 ? tops[0] + ', ' + tops[1] : rank[0])}`;
   }
   function figure(M, openRec) {
     const { D, cnt, val, who, n } = M, N = D.all.length, cx = 200, cy = 170, R = 112, CORE = 7;
@@ -6033,8 +5798,8 @@ const TASTE = (() => {
     let mx = 0, top = 0; for (let q = 0; q < env.length; q++) if (env[q] > mx) { mx = env[q]; top = q; }
     const peak = { x: at(top % G), y: at(Math.floor(top / G)) };
     const near = (v, a, b) => Math.abs(v) < .15 ? null : v < 0 ? a : b;
-    const px = near(peak.x, '있는 그대로 찍은 쪽', '장면을 만들어 낸 쪽'), py = near(peak.y, '나의 이야기 쪽', '바깥 세상 쪽');
-    const say = px && py ? `${px}이면서 ${py}에 가장 높이 모여 있어요.` : px || py ? `${px || py}에 가장 높이 모여 있어요.` : '네 방향의 한가운데에 가장 높이 모여 있어요.';
+    const px = near(peak.x, '있는 그대로', '장면을 만들어'), py = near(peak.y, '내 이야기를', '바깥 세상을');
+    const say = px || py ? `${[px, py || '찍은'].filter(Boolean).join(' ')}${py ? ' 담은' : ''} 사진이 가장 많이 모여 있어요.` : '어느 쪽으로도 치우치지 않고 한가운데에 가장 많이 모여 있어요.';
     cv.setAttribute('aria-label', `사진 ${T.n}장을 겹친 파동. ${say} 좌우 화살표로 돌려 볼 수 있어요.`);
     let yaw = -.62, W = 0, Hh = 0, t = 0, raf = 0, vis = false, last = 0; const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const FLOOR = -.62;
@@ -6071,6 +5836,21 @@ const TASTE = (() => {
     return { cv, say, peak };
   }
 
+  // 파동 보는 법: 그림에 그려진 요소마다 한 줄. 왼쪽 표시는 그림 속 모양과 같게.
+  const guide = () => {
+    const ic = (...k) => S('svg', { viewBox: '0 0 28 20', 'aria-hidden': 'true' }, ...k), ln = d => S('path', { d, class: 'ln' });
+    const rows = [
+      [ic(S('circle', { cx: 14, cy: 10, r: 4 })), '검은 점', '사진 한 장'],
+      [ic(ln('M2 5L26 15')), '있는 그대로 ↔ 만들어 낸 장면', '꾸미지 않고 찍었는지, 연출하거나 상상해서 만들었는지'],
+      [ic(ln('M2 15L26 5')), '나의 이야기 ↔ 바깥 세상', '가족과 내 일상인지, 사회와 도시와 자연인지'],
+      [ic(S('path', { d: 'M2 18C9 18 10 2 14 2S19 18 26 18Z', class: 'red' })), '높고 붉은 곳', '비슷한 사진이 많이 모인 자리'],
+      [ic(S('path', { d: 'M2 11L14 5L26 11L14 17Z', class: 'pale' })), '바닥의 붉은 자리', '봉우리 바로 아래. 가려진 위치를 확인할 때'],
+      [ic(ln('M2 10Q5 3 8 10T14 10M14 10Q15.5 3 17 10T20 10T23 10T26 10')), '물결 간격', '넓으면 고요한 사진, 촘촘하면 활기차거나 긴장된 사진']
+    ];
+    return el('div', { class: 'ta-guide' }, el('h4', {}, '보는 법'), el('dl', {}, rows.map(([i, t, d]) => el('div', {}, i, el('dt', {}, t), el('dd', {}, d)))),
+      el('p', { class: 'note' }, '점의 위치는 이 앱이 정한 점수로 계산해요. 과학적으로 잰 값은 아니에요.'));
+  };
+
   /* ---------- 닮은 작가 3명 ---------- */
   function authors(T) {
     const sh = (k, x) => T.dims[k].n ? T.dims[k].cnt[x] / T.dims[k].n || 0 : 0, N = T.n || 1, sum = f => T.rows.reduce((a, r) => a + (f(r) ? 1 : 0), 0) / N;
@@ -6092,51 +5872,54 @@ const TASTE = (() => {
     const out = [], per = {}; for (const x of list) { if (out.length === 3 || x.sc <= 0) break; if ((per[x.r.style] || 0) >= 2) continue; per[x.r.style] = (per[x.r.style] || 0) + 1; out.push(x); }
     return out;
   }
-  const evLine = e => ({ genre: `${isIt(e.x)}. 내 사진 ${e.c}장이 같은 장르예요`, trait: `'${e.x}' 표현이 내 사진 ${e.c}장에 있어요`, type: `글쓰기 성향이 내 ${e.x} 글 ${e.c}편과 통해요`, theme: `'${e.x}'${jong(e.x) ? '이라는' : '라는'} 주제를 내 사진 ${e.c}장과 나눠요`, mood: `'${e.x}' 정서가 내 사진 ${e.c}장과 겹쳐요` })[e.k];
+  const evLine = e => ({ genre: `주로 찍는 장르는 ${isIt(e.x)}. 내 사진 ${e.c}장도 같은 장르예요`, trait: `'${e.x}' 표현이 내 사진 ${e.c}장에도 있어요`, type: `글 쓰는 방식이 내 ${e.x} 글 ${e.c}편과 비슷해요`, theme: `내 사진 ${e.c}장처럼 '${e.x}'${jong(e.x) ? '을' : '를'} 다뤄요`, mood: `'${e.x}' 정서가 내 사진 ${e.c}장에도 있어요` })[e.k];
   const refCardT = a => { const r = a.r, aid = refAsset(r.id), url = safeUrl(r.url), ev = a.ev.slice(0, 3);
     return el('article', { class: 'ta-ref' }, aid ? el('img', { src: '/_blob/' + aid, alt: r.name + ' 작품', loading: 'lazy' }) : null, el('h4', {}, r.name), el('span', { class: 'note' }, [r.source, r.style].filter(Boolean).join(' · ')),
-      el('p', {}, ev.map(e => (e.k === 'genre' ? '주로 하는 작업은 ' : '') + evLine(e)).join('. ') + '.'), r.note ? el('p', { class: 'note' }, r.note) : null,
-      a.seen ? el('p', { class: 'note' }, `사진 한 장씩 볼 때도 ${a.seen}장에서 닮은 작가로 나왔어요.`) : null,
+      el('p', {}, (ev.length ? ev.map(evLine).join('. ') : '부 장르나 흑백·컬러가 내 사진과 비슷해요') + '.'), r.note ? el('p', { class: 'note' }, r.note) : null,
+      a.seen ? el('p', { class: 'note' }, `사진별 분석에서도 ${a.seen}번 닮은 작가로 나왔어요.`) : null,
       url ? el('a', { href: url, target: '_blank', rel: 'noopener' }, '작품 보러 가기 ↗') : null); };
 
   /* ---------- 종합진단 ---------- */
   function headline(T) {
-    if (T.n < 3) return '이제 막 보이기 시작한 취향이에요';
+    if (T.n < 3) return '취향이 조금씩 보이기 시작했어요';
     const g = T.dims.genre, t = T.dims.trait, look = t.rank.length ? LOOK[t.rank[0]] + ' ' : '';
-    return g.tops.length > 2 ? `${look}취향, 장르는 아직 넓게 열려 있어요` : g.n ? `${look}${g.tops.length === 2 ? J(g.tops[0], '과', '와') + ' ' + g.tops[1] : g.rank[0]} 취향이에요`.replace('·장기 프로젝트', '') : '아직 취향을 읽을 결과가 부족해요';
+    return g.tops.length > 2 ? `${look}취향이에요. 장르는 고르게 찍어요` : g.n ? `${look}${g.tops.length === 2 ? J(g.tops[0], '과', '와') + ' ' + g.tops[1] : g.rank[0]} 취향이에요`.replace('·장기 프로젝트', '') : '아직 취향을 읽을 결과가 부족해요';
   }
   function diagnose(T, W) {
     const { genre: g, trait: t, type: y, mood: m, theme: h, rel } = T.dims, out = [];
-    if (T.n < 3) out.push(`아직 ${T.n}장이라 취향이라고 부르기에는 일러요. 지금까지 보이는 방향만 적어 둘게요.`);
+    if (T.n < 3) out.push(`아직 ${T.n}장뿐이라 취향이라고 하기에는 일러요. 지금까지 보이는 것만 적을게요.`);
     if (g.n) {
-      let s = g.tops.length > 2 ? `장르는 ${J(g.tops.slice(0, 3).map(x => `'${x}'`).join(', '), '이', '가')} 똑같이 ${g.cnt[g.tops[0]]}장씩이라 한쪽으로 기울지 않았어요.` : g.tops.length === 2 ? `${g.n}장 가운데 ${J(g.tops[0], '이', '가')} ${g.cnt[g.tops[0]]}장, ${J(g.tops[1], '이', '가')} ${g.cnt[g.tops[0]]}장으로 나란히 많아요.` : `${g.n}장 가운데 ${g.cnt[g.rank[0]]}장이 ${g.rank[0]} 사진이에요.`;
+      const gt = g.tops, gc = g.cnt[g.rank[0]];
+      let s = g.n === 1 ? `장르는 ${isIt(gt[0])}.` : gt.length > 2 ? `장르는 ${gt.length > 3 ? gt.slice(0, 3).join(', ') + ` 등 ${gt.length}가지가` : J(gt.join(', '), '이', '가')} ${gc}장씩으로 같아서 한쪽으로 치우치지 않았어요.` : gt.length === 2 ? `${g.n}장 가운데 ${J(gt[0], '과', '와')} ${J(gt[1], '이', '가')} ${gc}장씩${gc > 1 ? '으로 가장 많아요' : '이에요'}.` : `${g.n}장 가운데 ${J(gt[0], '이', '가')} ${gc}장으로 가장 많아요.`;
       if (t.n) { const x = t.rank[0], kinds = new Set(t.who[x].map(r => r.s1.main_style).filter(Boolean)).size;
-        s += ` 표현에서는 '${J(x, "'이", "'가")} ${t.cnt[x]}장으로 가장 자주 나와요.`;
-        if (kinds >= 3) s += ` 이 표현은 서로 다른 장르 ${kinds}가지에 걸쳐 있어요. 그래서 취향의 중심은 무엇을 찍느냐보다 ${LOOK[x]} 눈에 있다고 읽었어요.`;
-        else if (t.rank[1]) s += ` 그다음은 '${t.rank[1]}' ${t.cnt[t.rank[1]]}장이에요.`; }
+        s += ` 표현은 '${J(x, "'이", "'가")} ${t.cnt[x]}장으로 가장 자주 나와요.`;
+        if (kinds >= 3) s += ` 서로 다른 장르 ${kinds}가지에서 이 표현이 나와서, 무엇을 찍는지보다 어떻게 보는지에 취향이 더 드러나요.`;
+        else if (t.rank[1]) s += ` '${t.rank[1]}'도 ${t.cnt[t.rank[1]]}장에 나와요.`; }
       out.push(s);
     }
     if (y.n) {
-      let s = y.tops.length > 1 ? `글은 ${J(y.tops[0], '과', '와')} ${J(y.tops[1], '이', '가')} ${y.cnt[y.rank[0]]}편씩 나란히 많아요.` : `글은 ${J(y.rank[0], '이', '가')} ${y.cnt[y.rank[0]]}편으로 가장 많아요.`;
-      if (rel.n) s += ` 사진과 글의 관계로 보면 ${REL[rel.rank[0]]} 글이 ${rel.cnt[rel.rank[0]]}편이에요.${rel.rank[0] === '보완' ? ' 사진만 본 사람은 그 사정을 놓칠 수 있어서, 설명까지 함께 보여 줄 때 뜻이 온전해져요.' : rel.rank[0] === '반복' ? ' 글을 지워도 전해지는 내용이 크게 달라지지 않는다는 뜻이기도 해요.' : ''}`;
+      let s = y.n === 1 ? `글은 ${isIt(y.rank[0])}.` : y.tops.length > 1 ? `글은 ${J(y.tops[0], '과', '와')} ${J(y.tops[1], '이', '가')} ${y.cnt[y.rank[0]]}편씩${y.cnt[y.rank[0]] > 1 ? '으로 가장 많아요' : '이에요'}.` : `글은 ${J(y.rank[0], '이', '가')} ${y.cnt[y.rank[0]]}편으로 가장 많아요.`;
+      if (rel.n > 1) s += ` ${REL[rel.rank[0]]} 글은 ${rel.cnt[rel.rank[0]]}편이에요.${rel.rank[0] === '보완' ? ' 사진만 보면 이 사정을 알기 어려우니 설명과 함께 보여 주는 게 좋아요.' : rel.rank[0] === '반복' ? ' 글이 없어도 전해지는 내용은 거의 같아요.' : ''}`;
       out.push(s);
     }
     if (m.n) {
-      let s = `정서는 '${m.rank[0]}'${m.rank[1] ? `(${m.cnt[m.rank[0]]}장)과 '${m.rank[1]}'(${m.cnt[m.rank[1]]}장)` : ''} 쪽이에요.`.replace(/' 쪽이에요/, "' 쪽이에요");
+      const q = (w, a, b) => `'${w}'` + (jong(w) ? a : b), [m0, m1] = m.rank, mc = m.cnt[m0];
+      let s = !m1 ? `정서는 모두 ${q(m0, '이에요', '예요')}.` : m.tops.length > 2 ? `정서는 ${m.tops.length}가지가 ${mc}장씩으로 같아서 어느 하나로 말하기 어려워요.` : m.tops.length === 2 ? `정서는 ${q(m0, '과', '와')} ${q(m1, '이', '가')} ${mc}장씩으로 가장 많아요.` : `정서는 ${q(m0, '이', '가')} ${mc}장으로 가장 많${m.cnt[m1] !== m.cnt[m.rank[2]] ? `고, ${q(m1, '이', '가')} ${m.cnt[m1]}장으로 그다음이에요` : '아요'}.`;
       const by = v => { const c = {}; for (const r of T.rows) if ((r.s1.attributes || {}).tone === v && r.s2.mood) c[r.s2.mood] = (c[r.s2.mood] || 0) + 1; return Object.entries(c).sort((a, b) => b[1] - a[1])[0]; }, bw = by('흑백'), co = by('컬러');
-      if (bw && co && bw[0] !== co[0] && bw[1] > 1 && co[1] > 1) s += ` 흑백에서는 '${bw[0]}', 컬러에서는 '${co[0]}'이 앞서서 색을 뺄 때와 남길 때의 마음이 달라요.`;
-      if (h.n) s += ` 주제는 '${h.rank[0]}'에 ${h.cnt[h.rank[0]]}번 닿았어요.`;
+      if (bw && co && bw[0] !== co[0] && bw[1] > 1 && co[1] > 1) s += ` 흑백 사진에는 ${q(bw[0], '이', '가')}, 컬러 사진에는 ${q(co[0], '이', '가')} 가장 많아요.`;
+      if (h.n) s += ` 가장 자주 다룬 주제는 ${q(h.rank[0], '이에요', '예요')}.`;
       out.push(s);
     }
-    if (W) out.push(`모든 판정을 겹치면 ${W.say}`);
+    if (W && T.n > 1) out.push(`분류를 모두 합쳐 보면 ${W.say}`);
     return out;
   }
-  const keyOf = T => 't1:' + T.rows.map(r => r.d.id + (r.d.region || '')).sort().join(',').split('').reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36) + ':' + T.n;
+  const keyOf = T => 't2:' + T.rows.map(r => r.d.id + (r.d.region || '')).sort().join(',').split('').reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36) + ':' + T.n;
   function prompt(T, W, A) {
     const line = k => { const M = T.dims[k]; return `${M.D.t}(${M.n}장): ` + (M.rank.map(x => `${x} ${M.cnt[x]}`).join(', ') || '없음'); };
     return `한 사람이 올린 사진 ${T.n}장의 판정 결과를 모았습니다. 이 사람의 사진 취향을 종합해서 진단하는 글을 한국어로 씁니다.
 [말투]
 - "~해요"체로 차분하게 상담하듯 씁니다. 칭찬이나 공감으로 시작하지 않습니다.
+- 번역한 듯한 문장을 쓰지 않습니다. 사물이나 추상어를 주어로 세우지 말고, 짧고 쉬운 말로 말하듯 씁니다. 예를 들어 '주제에 닿다', '눈에 있다', '뜻이 온전해지다' 같은 표현은 쓰지 않습니다.
 - 숫자를 나열하지 말고, 근거에서 판단으로 이어지게 씁니다. 숫자는 꼭 필요한 곳에만 씁니다.
 - 쓰지 않는 말: 통해, 다양한, 독특한, 매력적인, 인상적인, 강렬한, 섬세한, 감성적인, 여운, 결론적으로. 쌍점, 줄표, 괄호도 쓰지 않습니다.
 - 아래 자료에 없는 사실은 지어내지 않습니다. 판단이 갈리거나 장수가 적으면 그렇다고 말합니다.
@@ -6159,10 +5942,10 @@ ${T.rows.slice(0, 30).map((r, i) => `${i + 1}. ${[r.s1.main_style, arr(r.s1.trai
     const put = p => box.replaceChildren(...p.map(x => el('p', {}, x)));
     if (T.n < 3) return;
     try { const s = ref && await ref.get(), v = s && s.exists && s.data(); if (v && v.key === key && good(v)) { put(good(v)); return; } } catch (e) {}
-    const run = async f => { try { const p = good(await f()); if (p && box.isConnected) put(p); busy.textContent = p ? '' : '글을 더 다듬지 못해서 기본 진단을 보여 드려요.'; if (p && ref) ref.set({ key, paragraphs: p, when: new Date().toISOString() }).catch(() => {}); } catch (e) { busy.textContent = e && e.code === 'not_granted' ? '' : '글을 더 다듬지 못해서 기본 진단을 보여 드려요.'; } };
-    if (cap.sample && TASTE_SAMPLE) { busy.textContent = '사진들을 함께 읽고 진단을 더 자세히 쓰고 있어요…'; await run(() => cap.sample.json(prompt(T, W), { modelTier: 'default' })); }
+    const run = async f => { try { const p = good(await f()); if (p && box.isConnected) put(p); busy.textContent = p ? '' : '더 자세한 글을 쓰지 못해 기본 진단을 보여 드려요.'; if (p && ref) ref.set({ key, paragraphs: p, when: new Date().toISOString() }).catch(() => {}); } catch (e) { busy.textContent = e && e.code === 'not_granted' ? '' : '더 자세한 글을 쓰지 못해 기본 진단을 보여 드려요.'; } };
+    if (cap.sample && TASTE_SAMPLE) { busy.textContent = '진단을 더 자세히 쓰고 있어요…'; await run(() => cap.sample.json(prompt(T, W), { modelTier: 'default' })); }
     else if (llm) {
-      const b = el('button', { type: 'button', class: 'textbtn', onclick: async () => { busy.replaceChildren('글을 쓰는 모델을 준비하고 있어요…'); const iv = setInterval(() => { if (llm.state === 'loading') busy.textContent = `글을 쓰는 모델을 받고 있어요… ${Math.round((llm.prog || 0) * 100)}%`; else if (llm.state === 'ready') busy.textContent = '진단을 더 자세히 쓰고 있어요…'; }, 1000); try { await run(async () => { const o = llm.parse(await llm.gen([], prompt(T, W), { tok: 1100 })); return o && { paragraphs: arr(o.paragraphs).map(llm.clean) }; }); } finally { clearInterval(iv); } } }, '글쓰기 모델로 더 자세히 쓰기');
+      const b = el('button', { type: 'button', class: 'textbtn', onclick: async () => { busy.replaceChildren('글쓰기 모델을 준비하고 있어요…'); const iv = setInterval(() => { if (llm.state === 'loading') busy.textContent = `글쓰기 모델을 받고 있어요… ${Math.round((llm.prog || 0) * 100)}%`; else if (llm.state === 'ready') busy.textContent = '진단을 더 자세히 쓰고 있어요…'; }, 1000); try { await run(async () => { const o = llm.parse(await llm.gen([], prompt(T, W), { tok: 1100 })); return o && { paragraphs: arr(o.paragraphs).map(llm.clean) }; }); } finally { clearInterval(iv); } } }, '글쓰기 모델로 더 자세히 쓰기');
       busy.replaceChildren(b);
     }
   }
@@ -6180,11 +5963,10 @@ ${T.rows.slice(0, 30).map((r, i) => `${i + 1}. ${[r.s1.main_style, arr(r.s1.trai
     const W = wave(T), A = authors(T), diag = el('div', { class: 'ta-diag' }, diagnose(T, W).map(p => el('p', {}, p))), busy = el('p', { class: 'ta-busy', 'aria-live': 'polite' });
     const nx = NEXT[T.dims.rel.rank[0]];
     V.replaceChildren(bk, el('div', { class: 'ta' },
-      el('h2', { class: 'ta-head' }, headline(T)), el('p', { class: 'note' }, `라이브러리의 사진 ${T.n}장을 모아 읽었어요. 도형의 항목을 누르면 그 사진이 나와요.`),
+      el('h2', { class: 'ta-head' }, headline(T)), el('p', { class: 'note' }, `라이브러리 사진 ${T.n}장을 모아서 봤어요. 도형에서 항목을 누르면 해당 사진이 보여요.`),
       el('div', { class: 'ta-figs' }, DIMS.map(D => T.dims[D.k]).filter(M => M.n).map(M => figure(M, openRec))),
       el('div', { class: 'ta-splits' }, T.splits.map(split)),
-      el('section', { class: 'ta-sec' }, el('h3', {}, '모두 겹친 취향의 파동'), el('p', { class: 'note' }, W.say + ' 밀어서 돌려 보세요.'), el('div', { class: 'ta-wave' }, W.cv),
-        more('이 파동을 읽는 법', el('p', { class: 'note' }, '검은 점이 사진 한 장이에요. 점의 자리는 장르, 표현, 서술 방식, 주제 판정에 이 앱이 정한 점수를 매겨 정해요. 가까이 모인 사진이 많을수록 높고 붉게 솟아요. 물결은 사진마다의 파동을 더한 모양이고, 고요한 정서일수록 넓게, 활기나 긴장이 클수록 촘촘하게 퍼져요. 물리학의 파동함수를 본뜬 그림이고 과학적인 측정값은 아니에요.'))),
+      el('section', { class: 'ta-sec' }, el('h3', {}, '취향의 파동'), el('p', { class: 'note' }, W.say + ' 옆으로 밀면 돌아가요.'), el('div', { class: 'ta-wave' }, W.cv), guide()),
       el('section', { class: 'ta-sec' }, el('h3', {}, '종합진단'), diag, busy, nx ? el('aside', { class: 'try' }, el('b', {}, '제안'), el('p', {}, nx)) : null),
       A.length ? el('section', { class: 'ta-sec' }, el('h3', {}, `닮은 작가 ${A.length}명`), el('div', { class: 'ta-refs' }, A.map(refCardT))) : null));
     better(T, W, diag, busy).catch(() => {});
@@ -6202,10 +5984,10 @@ ${T.rows.slice(0, 30).map((r, i) => `${i + 1}. ${[r.s1.main_style, arr(r.s1.trai
     const W = wave(T), A = authors(T), nx = NEXT[T.dims.rel.rank[0]];
     host.replaceChildren(el('div', { class: 'ta' },
       el('h2', { class: 'ta-head' }, headline(T)),
-      el('p', { class: 'note' }, '모인 사진 ' + T.n + '장을 함께 읽었어요. 도형의 항목을 누르면 그 사진이 나와요.'),
+      el('p', { class: 'note' }, '모인 사진 ' + T.n + '장을 모아서 봤어요. 도형에서 항목을 누르면 해당 사진이 보여요.'),
       el('div', { class: 'ta-figs' }, DIMS.map(D => T.dims[D.k]).filter(M => M.n).map(M => figure(M, openRec))),
       el('div', { class: 'ta-splits' }, T.splits.map(split)),
-      el('section', { class: 'ta-sec' }, el('h3', {}, '모두 겹친 취향의 파동'), el('p', { class: 'note' }, W.say + ' 밀어서 돌려 보세요.'), el('div', { class: 'ta-wave' }, W.cv)),
+      el('section', { class: 'ta-sec' }, el('h3', {}, '취향의 파동'), el('p', { class: 'note' }, W.say + ' 옆으로 밀면 돌아가요.'), el('div', { class: 'ta-wave' }, W.cv), guide()),
       el('section', { class: 'ta-sec' }, el('h3', {}, '종합진단'), el('div', { class: 'ta-diag' }, diagnose(T, W).map(p => el('p', {}, p))), nx ? el('aside', { class: 'try' }, el('b', {}, '제안'), el('p', {}, nx)) : null),
       A.length ? el('section', { class: 'ta-sec' }, el('h3', {}, '닮은 작가 ' + A.length + '명'), el('div', { class: 'ta-refs' }, A.map(refCardT))) : null));
   }
