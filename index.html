@@ -2709,6 +2709,32 @@ const store = {
     '사람처럼 생긴 조각이나 동상, 마네킹은 사람과 구분해서 씁니다. 여러 장면이 겹쳐 보이면 다중 노출일 수 있다고 씁니다.'
   ].map(s => '- ' + s).join('\n');
 
+  // r23: 설명을 보여 주지 않고 사진 전체 + 4등분 확대 조각으로 먼저 관찰(영어) → 그 사실로 글쓰기
+  const OBS = "Image 1 is the whole photo. Images 2 to 5 are enlarged quarters of the same photo (top-left, top-right, bottom-left, bottom-right) so you can see small details. They are parts of the same single photo, not other photos: never count or describe the same object twice. Describe the whole photo, using the enlarged quarters to check small objects, what people hold, and broken or unusual details.\n\nLook at the photo carefully and describe only what is actually visible. Be literal and specific; do not guess the story.\nReturn one JSON object:\n{\"subject\":\"the main subject and exactly what it is doing; how objects touch each other (lying on top of / held in hand / leaning against / beside)\",\n \"people\":\"for each person: position in frame, what their hands are doing, what they are looking at or touching; empty if no people\",\n \"things\":[\"8-12 concrete visible things, each with where it is in the frame and its state (broken, missing parts, old, wet...)\"],\n \"not_human\":\"anything that looks like a person but is a statue, doll, mannequin, poster or reflection; else empty\",\n \"color\":\"one of: full color / black and white / sepia or faded yellowish old print / selective color (only one color kept, say which)\",\n \"look\":\"special look if any: fisheye distortion, multiple exposure, motion blur, direct flash, film grain, shallow depth blur, long exposure; else empty\",\n \"light\":\"where the light comes from and which parts are brightest and darkest\",\n \"angle\":\"camera height and direction (from above / eye level / from below) and distance\"}";
+  const STYLE = "[글 짜임]\n- heard는 세 덩어리로 230~330자를 씁니다. 첫 문장은 판정입니다: 설명이 담으려 한 것이 사진에서 또렷하게 보이는지, 반쯤 보이는지, 잘 안 보이는지 말합니다. \"설명의 의도는\"으로 시작하지 않습니다. 둘째: 그렇게 판단한 근거를 사진 속 물건과 위치로 두 가지 이상 짚습니다. 셋째: 설명이 없으면 알 수 없는 것을 한 문장으로 말합니다. 여기에는 언제, 누가, 왜, 어디인지 같은 사정만 넣습니다. 재질, 색, 사람인지 조각인지처럼 사진에 보이는 것은 \"알 수 없다\"고 하지 않습니다. 설명에 나온 물건이나 행동이 확인한 사실과 다르면 \"설명에는 신문이라고 했지만 사진 속 남자 앞에는 노트북이 놓여 있어요\"처럼 직접 맞대어 말합니다. 다만 시선, 표정, 감정처럼 작게 보이는 것은 확인한 사실과 설명이 달라도 \"아니다\"라고 단정하지 말고, 설명을 따르되 사진에서 얼마나 드러나는지만 말합니다.\n- technical은 380~480자. 이 사진에서 가장 중요한 시각 요소 세 가지를 골라, 각각 \"보이는 것 → 그래서 생기는 효과\" 순서로 씁니다. 빛의 방향, 그림자, 초점 흐림, 색 처리, 렌즈 효과는 확인한 사실의 '빛', '색', '특이한 점'에 적힌 것만 씁니다. 사람이나 물건의 수는 확인한 사실과 같게 씁니다.\n- conclusion은 150~200자. 어떤 사진인지 한 문장, 찍으신 분이 끌리는 쪽을 근거와 함께 한두 문장. \"~것 같아요\" 없이 \"~쪽에 끌리는 편이에요\"처럼 단정해서 끝냅니다.\n- heard와 technical이 서로 어긋나지 않게 씁니다. technical에서 바랜 색이라고 했다면 heard에서도 그 색이 보인다고 씁니다.\n- \"~것 같아요\"는 글 전체에서 한 번만 씁니다. 사진에서 보이는 것은 \"~예요\", \"~어요\"로 단정합니다.";
+  const EXAMPLE = "[말투 예시. 다른 사진에 대한 글이라 내용은 따라 하지 말고 말투와 짜임만 봅니다]\n설명: 잠들지 못한 밤. 불을 끄고도 한참을 창밖 불빛만 보고 있었다.\nheard: 사진에서 그 밤의 기분은 꽤 또렷하게 보여요. 방은 거의 까맣고 창틀 안쪽만 주황 가로등 빛으로 떠 있어서, 눈이 갈 곳이 창 하나뿐이에요. 다만 잠들지 못한 사람이 찍으신 분 자신이라는 건 사진에 사람이 없어서 설명이 있어야 전해져요.\ntechnical: 빛은 창밖 가로등 하나에서만 들어와요. 그래서 창틀과 커튼 가장자리만 밝고 방 안의 가구는 윤곽도 거의 안 보여요. 어두운 곳에서 오래 노출을 준 탓에 입자가 굵게 올라왔는데, 이 거친 결이 깨어 있는 밤의 피로와 잘 어울려요. 창은 화면 오른쪽 위에 작게 놓여 있고 나머지 4분의 3이 어둠이라, 그 비어 있는 넓이가 시간이 길게 느껴지게 해요.\nconclusion: 한 줄기 빛과 넓은 어둠으로 기분을 보여 주는 사진이에요. 사람을 넣지 않고 빛이 닿는 자리만으로 이야기를 만든 걸 보면, 찍으신 분은 설명하기보다 분위기를 남기는 쪽에 끌리는 편이에요.";
+function obsText(o) {
+  if (!o) return "";
+  const A = v => Array.isArray(v) ? v.map(x => typeof x === "object" && x ? Object.values(x).join(", ") : x).join(" / ") : (v && typeof v === "object" ? Object.values(v).join(", ") : String(v || ""));
+  const ok = v => { const t = A(v).trim(); return t && !/^(empty|none|n\/a)$/i.test(t); };
+  const x = ["주 대상: " + A(o.subject)];
+  if (ok(o.people)) x.push("사람: " + A(o.people));
+  x.push("보이는 것: " + A(o.things));
+  if (ok(o.not_human)) x.push("사람이 아닌 것: " + A(o.not_human));
+  x.push("색: " + A(o.color));
+  if (ok(o.look)) x.push("특이한 점: " + A(o.look));
+  x.push("빛: " + A(o.light)); x.push("시점: " + A(o.angle));
+  return x.join("\n");
+}
+function tiles(cv) {
+  const W = cv.width, H = cv.height, out = [];
+  for (const [x, y] of [[0, 0], [.45, 0], [0, .45], [.45, .45]]) {
+    const c = document.createElement("canvas"); c.width = Math.round(W * .55); c.height = Math.round(H * .55);
+    c.getContext("2d").drawImage(cv, W * x, H * y, W * .55, H * .55, 0, 0, c.width, c.height); out.push(c);
+  }
+  return out;
+}
+
   function sheet(R) {
     const s = R.step1 || {}, a = s.attributes || {}, n = R.step2 || {};
     const x = [];
@@ -2720,7 +2746,7 @@ const store = {
     x.push(`설명글 ${n.type || ''}, 정서 ${n.mood || ''}, 주제 ${n.theme || ''}`);
     return x.join('\n');
   }
-  function prompt(desc, R) {
+  function prompt(desc, R, obs) {
     return `사진 한 장과 찍으신 분이 쓴 설명을 함께 읽고, 사진 분석 글 세 부분을 한국어로 씁니다.
 
 [말투]
@@ -2731,7 +2757,7 @@ ${RULES}
 - technical 380~500자, 1~2문단: 구도와 시선 흐름, 빛의 방향, 명암, 색이나 흑백 톤, 초점과 심도, 거리감, 연출 여부를 사진에서 보이는 근거와 함께 씁니다. 항목을 나열하지 말고 이 사진에서 중요한 것 위주로 이어서 씁니다.
 - conclusion 150~220자: 위 둘을 합쳐 이 사진이 어떤 사진인지, 찍으신 분의 취향이 어느 쪽인지 근거와 함께 결론을 냅니다.
 
-[앱이 먼저 내린 판단, 참고만]
+${obs ? "[설명을 읽기 전에 사진만 보고 확인한 사실(영어 부분은 한국어로 옮겨 씁니다). 이것을 근거로 삼고, 여기에 없는 것을 지어내지 않습니다]\n" + obs + "\n\n" + STYLE + "\n" + EXAMPLE + "\n" : ""}[앱이 먼저 내린 판단, 참고만]
 ${sheet(R)}
 
 [찍으신 분의 설명]
@@ -2742,7 +2768,7 @@ ${desc || '설명 없음'}
   const FIX = [[/습니다\./g, '어요.'], [/입니다\./g, '이에요.'], [/합니다\./g, '해요.'], [/됩니다\./g, '돼요.'], [/줍니다\./g, '줘요.'],
     [/보입니다\./g, '보여요.'], [/있습니다\./g, '있어요.'], [/없습니다\./g, '없어요.'], [/만듭니다\./g, '만들어요.'],
     [/강렬한/g, '뚜렷한'], [/인상적인/g, '눈에 띄는'], [/인상적이에요/g, '눈에 띄어요'], [/드라마틱한/g, '극적인'], [/를 통해/g, '로'], [/을 통해/g, '으로'],
-    [/사용자분?은?/g, '찍으신 분은'], [/촬영자는/g, '찍으신 분은'], [/\s*\([^)]*\)/g, '']];
+    [/보이에요/g, "보여요"], [/같어요/g, "같아요"], [/사용자분?은?/g, '찍으신 분은'], [/촬영자는/g, '찍으신 분은'], [/\s*\([^)]*\)/g, '']];
   function clean(t) {
     t = String(t || '').trim();
     for (const [a, b] of FIX) t = t.replace(a, b);
@@ -2754,28 +2780,43 @@ ${desc || '설명 없음'}
     if (i < 0 || j < i) return null;
     try { return JSON.parse(s.slice(i, j + 1)); } catch (e) { return null; }
   }
-  // cv: canvas(사진), desc: 설명, R: 엔진 결과 → R.step1 글을 바꿈. 성공하면 true.
-  L.write = async function (cv, desc, R) {
-    if (L.state !== 'ready') await L.load();
-    if (L.state !== 'ready') return false;
-    const t0 = performance.now();
-    const c2 = document.createElement('canvas'); const k = Math.min(1, 896 / Math.max(cv.width, cv.height));
-    c2.width = Math.round(cv.width * k); c2.height = Math.round(cv.height * k); c2.getContext('2d').drawImage(cv, 0, 0, c2.width, c2.height);
-    const img = await T.RawImage.fromCanvas(c2);
-    const msgs = [{ role: 'user', content: [{ type: 'image' }, { type: 'text', text: prompt(desc, R) }] }];
+  // 사진 한 장 + 지시문 → 모델 원문. o.px: 긴 변 픽셀, o.soft: 사진 토큰 상한(70~1120), o.tok: 최대 글 길이
+  L.gen = async function (cv, text0, o) {
+    o = o || {};
+    if (L.state !== "ready") await L.load();
+    if (L.state !== "ready") return null;
+    const px = o.px || PH.llmPx || 896, soft = o.soft || PH.llmSoft || 280;
+const cvs = Array.isArray(cv) ? cv : [cv]; const imgs = [];
+for (const c of cvs) {
+  const c2 = document.createElement("canvas"); const k = Math.min(1, px / Math.max(c.width, c.height));
+  c2.width = Math.round(c.width * k); c2.height = Math.round(c.height * k); c2.getContext("2d").drawImage(c, 0, 0, c2.width, c2.height);
+  imgs.push(await T.RawImage.fromCanvas(c2));
+}
+const img = imgs.length === 1 ? imgs[0] : imgs;
+proc.image_processor.max_soft_tokens = soft;
+const msgs = [{ role: "user", content: [...imgs.map(() => ({ type: "image" })), { type: "text", text: text0 }] }];
     const text = proc.apply_chat_template(msgs, { enable_thinking: false, add_generation_prompt: true });
     const inp = await proc(text, img, null, { add_special_tokens: false });
-    const out = await model.generate({ ...inp, max_new_tokens: PH.llmTok || 1100, do_sample: false, repetition_penalty: 1.05 });
-    const raw = proc.batch_decode(out.slice(null, [inp.input_ids.dims.at(-1), null]), { skip_special_tokens: true })[0] || '';
+    const out = await model.generate({ ...inp, max_new_tokens: o.tok || PH.llmTok || 1100, do_sample: false, repetition_penalty: 1.05 });
+    return proc.batch_decode(out.slice(null, [inp.input_ids.dims.at(-1), null]), { skip_special_tokens: true })[0] || "";
+  };
+  L.parse = parse; L.clean = clean;
+  // cv: canvas(사진), desc: 설명, R: 엔진 결과 → R.step1 글을 바꿈. 성공하면 true.
+  L.write = async function (cv, desc, R) {
+    const t0 = performance.now();
+    let obs = "";
+    if (PH.llmObs !== false) { const ro = await L.gen([cv, ...tiles(cv)], OBS, { tok: 800 }); L.lastObs = ro; obs = obsText(parse(ro)); L.ms.obs = Math.round(performance.now() - t0); }
+    const raw = await L.gen(cv, prompt(desc, R, obs));
+    if (raw == null) return false;
     L.ms.write = Math.round(performance.now() - t0); L.last = raw;
     const j = parse(raw);
-    if (!j || !j.technical || String(j.technical).length < 120) { L.err = 'JSON 아님: ' + raw.slice(0, 80); return false; }
+    if (!j || !j.technical || String(j.technical).length < 120) { L.err = "JSON 아님: " + raw.slice(0, 80); return false; }
     const s = R.step1;
     s.heard = clean(j.heard) || s.heard; s.technical = clean(j.technical); s.conclusion = clean(j.conclusion) || s.conclusion;
-    s.writer = 'gemma4-' + L.which;
+    s.writer = "gemma4-" + L.which;
     return true;
   };
-})(typeof window !== 'undefined' ? window : globalThis);
+})(typeof window !== "undefined" ? window : globalThis);
 
 /* ============================================================================
  * 모듈 M03. 문장 해석(서술 방식 분석)  —  모델 없이 규칙으로 동작
@@ -5207,7 +5248,7 @@ function clean(r) {
 /* ---------- analyze ---------- */
 /* 분석 진단: 걸린 시간·전송 크기·화면을 떠났는지·실패 코드를 내 기록 칸(data/users/{me}/rundiag)에 최근 20건 남김 */
 let runDiag = null;
-const APP_VER = 'r22'; // 결과 기록에 남기는 앱 버전(레퍼런스 고르는 방식이 바뀐 v41부터 기록)
+const APP_VER = 'r23'; // 결과 기록에 남기는 앱 버전(레퍼런스 고르는 방식이 바뀐 v41부터 기록)
 const RUNKEY = 'photo-hobby-running';
 const markRunning = at => { try { localStorage.setItem(RUNKEY, at); } catch (e) {} };
 const clearRunning = () => { try { localStorage.removeItem(RUNKEY); } catch (e) {} };
@@ -5283,7 +5324,7 @@ $('form').addEventListener('submit', async e => {
         try { await PH.llm.load(); } finally { clearInterval(iv); }
       }
       if (PH.llm.state === 'ready') {
-        status.textContent = '사진을 다시 보며 분석 글을 쓰고 있어요… (기기에 따라 1~3분)';
+        status.textContent = '사진을 다시 보며 분석 글을 쓰고 있어요… (기기에 따라 2~4분)';
         try {
           const im = await loadImg(fileUrl); const cv = document.createElement('canvas');
           cv.width = im.naturalWidth || im.width; cv.height = im.naturalHeight || im.height; cv.getContext('2d').drawImage(im, 0, 0);
