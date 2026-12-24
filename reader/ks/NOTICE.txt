@@ -1,0 +1,17 @@
+ks/ : 연작 설명글에서 정서와 주제를 짐작하는 한국어 모델 (사진 취향 찾기)
+Korean text model used by the series analysis in this app.
+
+- 바탕 모델 / Base model: KoELECTRA-Small-v3 (monologg), Apache License 2.0
+  https://github.com/monologg/KoELECTRA
+- 가르친 모델 / Teacher for distillation: klue/roberta-small, and sentences from KLUE (NLI, STS)
+  KLUE: Korean Language Understanding Evaluation (Park et al., 2021), CC BY-SA 4.0
+  https://github.com/KLUE-benchmark/KLUE
+- 그 밖의 문장 / Other sentences: NSMC (Naver sentiment movie corpus), CC0 1.0
+  https://github.com/e9t/nsmc
+
+바꾼 점 / Changes: 연작 설명으로 다시 학습하고, 작은 모델로 옮겨 배우게 한 뒤 4비트로 줄임.
+Fine-tuned on photo-series descriptions, distilled into the smaller model, quantized to 4 bits.
+
+이 폴더의 모델 파일은 CC BY-SA 4.0으로 배포합니다.
+The model files in this folder are distributed under CC BY-SA 4.0.
+https://creativecommons.org/licenses/by-sa/4.0/
