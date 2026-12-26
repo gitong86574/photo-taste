@@ -1,4 +1,4 @@
-ks/ : 연작 설명글에서 정서와 주제를 짐작하는 한국어 모델 (사진 취향 찾기)
+ks/ : 연작 설명글에서 정서, 주제, 글의 뜻을 짐작하는 한국어 모델 (사진 취향 찾기)
 Korean text model used by the series analysis in this app.
 
 - 바탕 모델 / Base model: KoELECTRA-Small-v3 (monologg), Apache License 2.0
