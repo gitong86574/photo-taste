@@ -1,10 +1,10 @@
 {
-  "name": "사진 취향 찾기",
-  "short_name": "사진 취향 찾기",
+  "name": "사진 취향 찾기 (개발자)",
+  "short_name": "사진 취향 찾기 (개발자)",
   "lang": "ko",
   "start_url": ".",
   "scope": ".",
-  "display": "standalone",
+  "display": "browser",
   "background_color": "#FFFFFF",
   "theme_color": "#FFFFFF",
   "icons": [
